@@ -16,11 +16,33 @@ Agent instructions for this project.
 
 ---
 
-Human product copy / UI strings: Russian (see [UI copy](#ui-copy-russian)). **Agent docs in this repo (`AGENTS.md`, `docs/AGENT_NAV.md`, `ROADMAP.md`, `COMMIT_WORKFLOW.md`): English only.**
+Human product copy / UI strings: Russian (see [UI copy](#ui-copy-russian)). **Agent docs in this repo (`AGENTS.md`, `docs/AGENT_NAV.md`, `docs/ROADMAP.md`, `docs/COMMIT_WORKFLOW.md`, `docs/OPEN.md`): English only.**
 
-Canonical status / shipped scope: [`ROADMAP.md`](ROADMAP.md). Schema: [`docs/data-model.md`](docs/data-model.md). Navigation map: [`docs/AGENT_NAV.md`](docs/AGENT_NAV.md) — **update AGENT_NAV when the tree or entrypoints change**. Open bugs / incomplete offline–sync edges: [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md) (distinct from deferred backlog in [`docs/TODO-later.md`](docs/TODO-later.md)).
+Canonical status / shipped scope: [`docs/ROADMAP.md`](docs/ROADMAP.md). Schema: [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md). Navigation map: [`docs/AGENT_NAV.md`](docs/AGENT_NAV.md). Open bugs, gated surfaces, and deferred backlog: [`docs/OPEN.md`](docs/OPEN.md).
 
 **Commits / push / Vercel / Supabase cloud ship:** follow [`docs/COMMIT_WORKFLOW.md`](docs/COMMIT_WORKFLOW.md). Run `pnpm preflight` **after staging** before committing on `dev`; `pnpm preflight:main` before promote/`main`. Default work branch is `dev` (also current Vercel Production).
+
+### Living agent docs
+
+Keep agent docs accurate **as work proceeds** (same spirit as updating `AGENT_NAV` when the tree changes) — not only at the end of a large milestone.
+
+| Doc                                        | Update when…                                                                                                                                        |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`docs/AGENT_NAV.md`](docs/AGENT_NAV.md)   | Routes, scripts, Edge/functions, migration shelves, or other entrypoints change                                                                     |
+| [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md) | Schema, RLS intent, ownership, sharing, trash, or notification **types**/semantics change in the **same** change set (not only breaking migrations) |
+| [`docs/ROADMAP.md`](docs/ROADMAP.md)       | Shipped scope / tree summary needs a fact update (draft text OK; see closing rule)                                                                  |
+| [`docs/OPEN.md`](docs/OPEN.md)             | New open bugs, gated surfaces, or deferred items; draft fact fixes (see closing rule)                                                               |
+| This file / `COMMIT_WORKFLOW` / rules      | Conventions or ship procedure change                                                                                                                |
+
+Do **not** invent parallel ownership models outside `DATA_MODEL.md`.
+
+### Closing OPEN / ROADMAP items
+
+Agents must **not** mark [`docs/OPEN.md`](docs/OPEN.md) or [`docs/ROADMAP.md`](docs/ROADMAP.md) items as done / shipped / closed without **developer** (human reviewer) verification.
+
+- Agents **may** update draft wording and factual descriptions while work is in flight.
+- Agents only **remind** — end of PR body or handoff report: `verify and close: …` with the pending item list. No pending-verify list is required inside `OPEN.md`.
+- **After** the developer verifies: update the docs to close the item, **then** merge. Merge only when the item is already closed in the docs for that change.
 
 ---
 
@@ -74,7 +96,7 @@ Established product lexicon may stay (e.g. «Форкнуть», «Z max») — 
 | `060`  | trash / `pg_cron` purge                   |
 | `070+` | spare                                     |
 
-Follow [`docs/data-model.md`](docs/data-model.md); do not invent parallel ownership models.
+Follow [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md); do not invent parallel ownership models.
 
 ---
 
@@ -101,10 +123,10 @@ Prefer scripts from `package.json`:
 
 | Need                                     | Read                 |
 | ---------------------------------------- | -------------------- |
-| Tables, RLS intent, orgs, sharing, trash | `docs/data-model.md` |
-| Post-MVP / deferred backlog              | `docs/TODO-later.md` |
+| Tables, RLS intent, orgs, sharing, trash | `docs/DATA_MODEL.md` |
+| Open bugs / gated / deferred backlog     | `docs/OPEN.md`       |
 | Visual design / theme tokens (Cartesia)  | `docs/DESIGN.md`     |
-| Shipped status / scope                   | `ROADMAP.md`         |
+| Shipped status / scope                   | `docs/ROADMAP.md`    |
 | Assignment / course requirements         | `docs/course/`       |
 | Where code lives                         | `docs/AGENT_NAV.md`  |
 

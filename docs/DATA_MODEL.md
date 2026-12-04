@@ -1,6 +1,8 @@
-# Модель данных (черновик)
+# Модель данных
 
-Источник: согласованная схема (исторически grill R0–R5d). Не DDL-миграция. Статус продукта: [`../ROADMAP.md`](../ROADMAP.md); жёсткие правила: [`../AGENTS.md`](../AGENTS.md).
+Канон схемы продукта (не DDL-миграция). Статус продукта: [`ROADMAP.md`](ROADMAP.md); жёсткие правила: [`../AGENTS.md`](../AGENTS.md). Открытые пробелы / backlog: [`OPEN.md`](OPEN.md).
+
+**Флаги UI:** организации и метод DLN живут в схеме / солвере; UI по умолчанию скрыт (`PUBLIC_SHOW_ORGS`, `PUBLIC_SHOW_DLN`) — см. [`OPEN.md`](OPEN.md).
 
 ---
 
@@ -47,11 +49,13 @@ App-`admin` ≠ `org_owner`. App-`mod` делит с admin управление 
 
 ### AGENTS / миграции Supabase
 
-Файлы: **`NNN_name.sql`** (3 цифры). Крупные полки с **шагом 10**; внутри полки `011`, `012`, … Шкала полок — в START/ROADMAP при freeze.
+Файлы: **`NNN_name.sql`** (3 цифры). Крупные полки с **шагом 10**; внутри полки `011`, `012`, … Шкала полок — в ROADMAP / AGENTS.
 
 ---
 
 ## Организации
+
+Схема и RLS на месте; продуктовый UI за `PUBLIC_SHOW_ORGS` (см. [`OPEN.md`](OPEN.md)).
 
 ### `organizations` / `organization_members`
 
@@ -86,7 +90,7 @@ Children **наследуют** `org_id` + `org_visibility` родителя; п
 ### Soft-delete публичных org-задач (`org_visibility=org`)
 
 - Soft-delete по-прежнему возможен (кто именно — node `owner_id` или `org_owner`, см. корзины).
-- Если удаляет **`org_owner`** (не владелец узла) → notification владельцу задачи, тип вроде **`org_owner_deleted_node`**: «Владелец организации удалил ваш сценарий».
+- Если удаляет **`org_owner`** (не владелец узла) → notification владельцу задачи, тип **`org_owner_hidden_node`**: «Владелец организации удалил ваш сценарий».
 - Владелец задачи может **восстановить** из своей корзины → узел жив, но **`org_visibility` принудительно `private`**.
 
 ### Корзины (раздельные)
@@ -247,15 +251,15 @@ App-`admin` — по политике платформы (шире), отдел�
 | `template_publish_pending`  | user отправил шаблон на модерацию (всем admin/mod) |
 | `template_publish_approved` | модератор одобрил заявку (автору)                  |
 | `template_publish_rejected` | модератор отклонил заявку (автору)                 |
-| `org_owner_deleted_node`    | org_owner soft-delete чужого сценария              |
-| `org_invite`                | later (см. [`TODO-later.md`](TODO-later.md))       |
+| `org_owner_hidden_node`     | org_owner soft-delete чужого сценария              |
+| `org_invite`                | later (см. [`OPEN.md`](OPEN.md))                   |
 
 **Доставка в UI (закреплено):**
 
 | Фаза      | Механизм                                                                                              |
 | --------- | ----------------------------------------------------------------------------------------------------- |
 | **MVP**   | **Poll** таблицы `notifications` раз в **60 с** (допустимо дополнительно: при навигации / focus окна) |
-| **Later** | Supabase **Realtime** — см. [`TODO-later.md`](TODO-later.md)                                          |
+| **Later** | Supabase **Realtime** — см. [`OPEN.md`](OPEN.md)                                                      |
 
 ---
 
@@ -288,10 +292,10 @@ App-`admin` — по политике платформы (шире), отдел�
 
 ## Гость / API solve
 
-localStorage / SQLite; upload при логине; `solve` + `run_mutations`; лимиты START; проверка `schema_version`.
+localStorage / SQLite; upload при логине; `solve` + `run_mutations`; size gates на solve; проверка `schema_version`. Метод **DLN** зарегистрирован в солвере (native + Edge), UI за `PUBLIC_SHOW_DLN` — см. [`OPEN.md`](OPEN.md).
 
 ---
 
 ## Later / не MVP
 
-Канон-список отложенного: **[`TODO-later.md`](TODO-later.md)** (не дублировать сюда длинный backlog).
+Канон-список отложенного: **[`OPEN.md`](OPEN.md)** (не дублировать сюда длинный backlog).
