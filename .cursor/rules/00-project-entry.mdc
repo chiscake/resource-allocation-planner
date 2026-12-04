@@ -9,7 +9,7 @@ Before non-trivial work in this project:
 
 1. Read `resource-allocation-planner/AGENTS.md`. Run `pnpm test` after solver changes.
 2. **schema_version (hard):** do not bump; no backward-compat / dual readers; breaking → `db reset` (local and/or cloud when asked). Full rule at top of `AGENTS.md` — remove only when the user says so.
-3. For paths/entrypoints, read `docs/AGENT_NAV.md` and update it when the tree changes. Shipped scope: `ROADMAP.md`.
+3. For paths/entrypoints, read `docs/AGENT_NAV.md` and update it when the tree changes. Shipped scope: `docs/ROADMAP.md`. Open / deferred: `docs/OPEN.md`.
 4. Schema/ownership: `docs/data-model.md` — do not invent parallel models.
 5. UI/visual work: `docs/DESIGN.md` + `.cursor/rules/design-system.mdc` (Cartesia). Prefer `src/lib/components/ui/*`.
 6. UI strings: Russian for the **end user** (not the developer). Tones + examples: `.cursor/rules/ui-copy.mdc`. Agent docs: English.

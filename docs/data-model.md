@@ -1,6 +1,6 @@
 # Модель данных (черновик)
 
-Источник: согласованная схема (исторически grill R0–R5d). Не DDL-миграция. Статус продукта: [`../ROADMAP.md`](../ROADMAP.md); жёсткие правила: [`../AGENTS.md`](../AGENTS.md).
+Источник: согласованная схема (исторически grill R0–R5d). Не DDL-миграция. Статус продукта: [`ROADMAP.md`](ROADMAP.md); жёсткие правила: [`../AGENTS.md`](../AGENTS.md).
 
 ---
 
@@ -47,7 +47,7 @@ App-`admin` ≠ `org_owner`. App-`mod` делит с admin управление 
 
 ### AGENTS / миграции Supabase
 
-Файлы: **`NNN_name.sql`** (3 цифры). Крупные полки с **шагом 10**; внутри полки `011`, `012`, … Шкала полок — в START/ROADMAP при freeze.
+Файлы: **`NNN_name.sql`** (3 цифры). Крупные полки с **шагом 10**; внутри полки `011`, `012`, … Шкала полок — в ROADMAP / AGENTS.
 
 ---
 
@@ -248,14 +248,14 @@ App-`admin` — по политике платформы (шире), отдел�
 | `template_publish_approved` | модератор одобрил заявку (автору)                  |
 | `template_publish_rejected` | модератор отклонил заявку (автору)                 |
 | `org_owner_deleted_node`    | org_owner soft-delete чужого сценария              |
-| `org_invite`                | later (см. [`TODO-later.md`](TODO-later.md))       |
+| `org_invite`                | later (см. [`OPEN.md`](OPEN.md))                   |
 
 **Доставка в UI (закреплено):**
 
 | Фаза      | Механизм                                                                                              |
 | --------- | ----------------------------------------------------------------------------------------------------- |
 | **MVP**   | **Poll** таблицы `notifications` раз в **60 с** (допустимо дополнительно: при навигации / focus окна) |
-| **Later** | Supabase **Realtime** — см. [`TODO-later.md`](TODO-later.md)                                          |
+| **Later** | Supabase **Realtime** — см. [`OPEN.md`](OPEN.md)                                                      |
 
 ---
 
@@ -294,4 +294,4 @@ localStorage / SQLite; upload при логине; `solve` + `run_mutations`; л
 
 ## Later / не MVP
 
-Канон-список отложенного: **[`TODO-later.md`](TODO-later.md)** (не дублировать сюда длинный backlog).
+Канон-список отложенного: **[`OPEN.md`](OPEN.md)** (не дублировать сюда длинный backlog).
