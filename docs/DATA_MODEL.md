@@ -1,6 +1,6 @@
 # Модель данных
 
-Источник: согласованная схема (исторически grill R0–R5d). Не DDL-миграция. Статус продукта: [`ROADMAP.md`](ROADMAP.md); жёсткие правила: [`../AGENTS.md`](../AGENTS.md). Открытые пробелы / backlog: [`OPEN.md`](OPEN.md).
+Канон схемы продукта (не DDL-миграция). Статус продукта: [`ROADMAP.md`](ROADMAP.md); жёсткие правила: [`../AGENTS.md`](../AGENTS.md). Открытые пробелы / backlog: [`OPEN.md`](OPEN.md).
 
 **Флаги UI:** организации и метод DLN живут в схеме / солвере; UI по умолчанию скрыт (`PUBLIC_SHOW_ORGS`, `PUBLIC_SHOW_DLN`) — см. [`OPEN.md`](OPEN.md).
 

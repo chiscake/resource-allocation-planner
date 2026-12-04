@@ -95,7 +95,7 @@ Single backlog of work **not** required for current shipped scope. Prefer editin
 
 - [ ] SSE / WebSocket streaming for what-if progress (today: `solve` then `run_mutations`)
 - [ ] Heavy async job worker (`accepted` / queue) beyond reject gates
-- [ ] Richer 4D visualization beyond the shipped LP geometry panel (2D/3D/4D projections); prototype under `.tmp/`
+- [ ] Richer **4D** LP geometry UX beyond the shipped `GeometryPanel` (already: 2D/3D exact views, 3D section of 4D, `project4d` + angle gizmo / Shift-orbit). Open: productize more of the scratch explorer in `.tmp/LP4DVisualizer.jsx` (standalone React polytope lab — denser 4D controls / vertex exploration) into the Svelte panel; not a second viz stack.
 - [ ] Sensitivity **tornado** chart (ranked ΔZ impact across parameters). ΔZ curves (`WhatIfDeltaZChart`) and parametric resource chart (`ResourceParametricChart`) already ship.
 
 ### schema_version / migrations policy
