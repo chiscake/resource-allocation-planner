@@ -152,7 +152,7 @@ Detection: `navigator.onLine` **or** failed probe to `PUBLIC_SUPABASE_URL` (`con
 
 3. **`/app/create` offline:** `createSolveNode` can insert a dirty root into IDB. Sensitivity child insert after first solve still uses live `supabase.from('solve_nodes').insert` (and `getUser`) — kids may be missing until online Retry/re-solve paths catch up.
 
-4. **Task offline soft-lock hole:** when loading purely from cache, code sets `viewerId = cached.root.owner_id`, `hasActiveShare = false`, clears share URL/grants. A previously shared (locked) task can appear **editable offline** as the owner. Share/comments still cannot sync until online.
+4. **Task offline soft-lock hole:** when loading purely from cache, code sets `viewerId = cached.root.owner_id`, `hasActiveShare = false`, clears share URL/grants. A previously shared (locked) task can appear **editable offline** as the owner. Share/comments still cannot sync until online. Tracked: [`OPEN.md`](OPEN.md) — _Offline cache drops share / soft-lock metadata_.
 
 5. **Template offline:** personal edit/save can mark dirty / `localOnly`; publish, withdraw, unpublish, moderation actions are disabled while `isAppOffline()`.
 
@@ -160,9 +160,11 @@ Detection: `navigator.onLine` **or** failed probe to `PUBLIC_SUPABASE_URL` (`con
 
 7. **Guest “create”:** blank new task clears guest and stays on `/app`; public template **Use** without session writes the guest slot (`saveGuestModel`) instead of `/app/create`.
 
-8. **Compare:** no `getLocalUser` gate on mount; unsigned users get empty data (RLS). Treat as signed-in feature.
+8. **Compare:** no `getLocalUser` gate on mount; unsigned users get empty data (RLS). Treat as signed-in feature. Tracked: [`OPEN.md`](OPEN.md) — _Compare empty page for unsigned users_.
 
-9. **Demo column:** reserved for a future embedded offline demo persona; do not invent behavior here.
+9. **No hard `/app` auth layout:** pages self-gate (redirect / empty / `noSession`). Architecture note only — not an OPEN product bug.
+
+10. **Demo column:** reserved for a future embedded offline demo persona; do not invent behavior here.
 
 ---
 
@@ -170,5 +172,5 @@ Detection: `navigator.onLine` **or** failed probe to `PUBLIC_SUPABASE_URL` (`con
 
 - Navigation / entrypoints: [`AGENT_NAV.md`](AGENT_NAV.md)
 - Schema / RLS / sharing soft-lock: [`DATA_MODEL.md`](DATA_MODEL.md)
-- Offline sync queue backlog: [`OPEN.md`](OPEN.md)
+- Open bugs / deferred backlog: [`OPEN.md`](OPEN.md)
 - Shipped scope: [`ROADMAP.md`](ROADMAP.md)

@@ -44,6 +44,22 @@
 
 ## Bugs to fix in-product
 
+### Offline cache drops share / soft-lock metadata
+
+**Symptom / risk:** IndexedDB task cache does not store active share channels. Offline load clears share URL/grants and sets `hasActiveShare = false` (and may treat the cache owner as the viewer). A task that is soft-locked while shared online can look **editable offline**.
+
+**Desired fix:** Persist enough share/soft-lock metadata in the IDB record (or fail closed to RO) so offline open respects the online lock until channels are revalidated.
+
+**Access matrix:** [`ACCESS.md`](ACCESS.md) footnote 4.
+
+### Compare empty page for unsigned users
+
+**Symptom / risk:** `/app/compare` does not redirect to login. Unsigned / unauthorized users hit RLS and see an empty compare surface with no honest “sign in” empty state.
+
+**Desired fix:** Gate with session (redirect or empty+login CTA) instead of a blank RLS miss.
+
+**Access matrix:** [`ACCESS.md`](ACCESS.md) footnote 8.
+
 ### Stale local overwrite vs newer cloud (tasks)
 
 **Symptom / risk:** Device A and Device B both hold a task last synced at T0. Web (A) edits and saves at T1. Desktop (B) still shows the T0 snapshot, the user edits that stale copy and saves at T2. A blind save can overwrite the newer cloud version without warning.
