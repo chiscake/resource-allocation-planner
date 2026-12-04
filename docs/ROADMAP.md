@@ -2,7 +2,7 @@
 
 Course project: client-server **Resource Allocation Planner** (UI: «Планировщик распределения ресурсов»).
 
-**Canon for shipped status / scope.** Schema: [`data-model.md`](data-model.md). Agent rules: [`../AGENTS.md`](../AGENTS.md). Map: [`AGENT_NAV.md`](AGENT_NAV.md). Open / deferred: [`OPEN.md`](OPEN.md).
+**Canon for shipped status / scope.** Schema: [`DATA_MODEL.md`](DATA_MODEL.md). Agent rules: [`../AGENTS.md`](../AGENTS.md). Map: [`AGENT_NAV.md`](AGENT_NAV.md). Open / deferred: [`OPEN.md`](OPEN.md).
 
 **Ports:** Vite **5400**, HMR **5401** (block 5400–5409 reserved).
 
@@ -65,7 +65,7 @@ resource-allocation-planner/
 │   ├── functions/               # solve, run_mutations, admin-create-user, admin-users
 │   └── seed.sql                 # noop; users via seed:users
 ├── src-tauri/
-└── docs/                        # ROADMAP, OPEN, AGENT_NAV, data-model, DESIGN, COMMIT_WORKFLOW, course/, uml/
+└── docs/                        # ROADMAP, OPEN, AGENT_NAV, DATA_MODEL, DESIGN, COMMIT_WORKFLOW, course/, uml/
 ```
 
 Local backend one-shot: **`pnpm db:reset`**.
@@ -90,7 +90,7 @@ Abbreviated; do not treat as a build queue.
 
 | Doc                                                | Role                           |
 | -------------------------------------------------- | ------------------------------ |
-| [`data-model.md`](data-model.md)                   | Schema canon                   |
+| [`DATA_MODEL.md`](DATA_MODEL.md)                   | Schema canon                   |
 | [`OPEN.md`](OPEN.md)                               | Open bugs / gated / backlog    |
 | [`AGENT_NAV.md`](AGENT_NAV.md)                     | Paths / entrypoints            |
 | [`COMMIT_WORKFLOW.md`](COMMIT_WORKFLOW.md)         | Git / Vercel / Supabase ship   |

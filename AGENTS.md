@@ -18,7 +18,7 @@ Agent instructions for this project.
 
 Human product copy / UI strings: Russian (see [UI copy](#ui-copy-russian)). **Agent docs in this repo (`AGENTS.md`, `docs/AGENT_NAV.md`, `docs/ROADMAP.md`, `docs/COMMIT_WORKFLOW.md`, `docs/OPEN.md`): English only.**
 
-Canonical status / shipped scope: [`docs/ROADMAP.md`](docs/ROADMAP.md). Schema: [`docs/data-model.md`](docs/data-model.md). Navigation map: [`docs/AGENT_NAV.md`](docs/AGENT_NAV.md) — **update AGENT_NAV when the tree or entrypoints change**. Open bugs, gated surfaces, and deferred backlog: [`docs/OPEN.md`](docs/OPEN.md).
+Canonical status / shipped scope: [`docs/ROADMAP.md`](docs/ROADMAP.md). Schema: [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md). Navigation map: [`docs/AGENT_NAV.md`](docs/AGENT_NAV.md) — **update AGENT_NAV when the tree or entrypoints change**. Open bugs, gated surfaces, and deferred backlog: [`docs/OPEN.md`](docs/OPEN.md).
 
 **Commits / push / Vercel / Supabase cloud ship:** follow [`docs/COMMIT_WORKFLOW.md`](docs/COMMIT_WORKFLOW.md). Run `pnpm preflight` **after staging** before committing on `dev`; `pnpm preflight:main` before promote/`main`. Default work branch is `dev` (also current Vercel Production).
 
@@ -74,7 +74,7 @@ Established product lexicon may stay (e.g. «Форкнуть», «Z max») — 
 | `060`  | trash / `pg_cron` purge                   |
 | `070+` | spare                                     |
 
-Follow [`docs/data-model.md`](docs/data-model.md); do not invent parallel ownership models.
+Follow [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md); do not invent parallel ownership models.
 
 ---
 
@@ -101,7 +101,7 @@ Prefer scripts from `package.json`:
 
 | Need                                     | Read                 |
 | ---------------------------------------- | -------------------- |
-| Tables, RLS intent, orgs, sharing, trash | `docs/data-model.md` |
+| Tables, RLS intent, orgs, sharing, trash | `docs/DATA_MODEL.md` |
 | Open bugs / gated / deferred backlog     | `docs/OPEN.md`       |
 | Visual design / theme tokens (Cartesia)  | `docs/DESIGN.md`     |
 | Shipped status / scope                   | `docs/ROADMAP.md`    |

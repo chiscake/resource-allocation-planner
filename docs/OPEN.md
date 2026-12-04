@@ -123,7 +123,6 @@ Single backlog of work **not** required for current shipped scope. Prefer editin
 - [ ] Desktop installer artifact in CI (`pnpm tauri:build` is local today)
 - [ ] Edge ≡ local golden parity tests (deferred; local Vitest only for now)
 - [ ] Dedicated **DLN** unit tests (AGENTS.md method-test rule)
-- [ ] Notification type mismatch cleanup if any remaining drift — doc/code must stay aligned (`org_owner_hidden_node` in code; see [`DATA_MODEL.md`](DATA_MODEL.md))
 - [ ] Extra ports in 5402–5409 for a second Vite profile if needed
 
 ### Done (short)

@@ -1,6 +1,8 @@
-# Модель данных (черновик)
+# Модель данных
 
-Источник: согласованная схема (исторически grill R0–R5d). Не DDL-миграция. Статус продукта: [`ROADMAP.md`](ROADMAP.md); жёсткие правила: [`../AGENTS.md`](../AGENTS.md).
+Источник: согласованная схема (исторически grill R0–R5d). Не DDL-миграция. Статус продукта: [`ROADMAP.md`](ROADMAP.md); жёсткие правила: [`../AGENTS.md`](../AGENTS.md). Открытые пробелы / backlog: [`OPEN.md`](OPEN.md).
+
+**Флаги UI:** организации и метод DLN живут в схеме / солвере; UI по умолчанию скрыт (`PUBLIC_SHOW_ORGS`, `PUBLIC_SHOW_DLN`) — см. [`OPEN.md`](OPEN.md).
 
 ---
 
@@ -53,6 +55,8 @@ App-`admin` ≠ `org_owner`. App-`mod` делит с admin управление 
 
 ## Организации
 
+Схема и RLS на месте; продуктовый UI за `PUBLIC_SHOW_ORGS` (см. [`OPEN.md`](OPEN.md)).
+
 ### `organizations` / `organization_members`
 
 | `organization_members.role` | MVP   |
@@ -86,7 +90,7 @@ Children **наследуют** `org_id` + `org_visibility` родителя; п
 ### Soft-delete публичных org-задач (`org_visibility=org`)
 
 - Soft-delete по-прежнему возможен (кто именно — node `owner_id` или `org_owner`, см. корзины).
-- Если удаляет **`org_owner`** (не владелец узла) → notification владельцу задачи, тип вроде **`org_owner_deleted_node`**: «Владелец организации удалил ваш сценарий».
+- Если удаляет **`org_owner`** (не владелец узла) → notification владельцу задачи, тип **`org_owner_hidden_node`**: «Владелец организации удалил ваш сценарий».
 - Владелец задачи может **восстановить** из своей корзины → узел жив, но **`org_visibility` принудительно `private`**.
 
 ### Корзины (раздельные)
@@ -247,7 +251,7 @@ App-`admin` — по политике платформы (шире), отдел�
 | `template_publish_pending`  | user отправил шаблон на модерацию (всем admin/mod) |
 | `template_publish_approved` | модератор одобрил заявку (автору)                  |
 | `template_publish_rejected` | модератор отклонил заявку (автору)                 |
-| `org_owner_deleted_node`    | org_owner soft-delete чужого сценария              |
+| `org_owner_hidden_node`     | org_owner soft-delete чужого сценария              |
 | `org_invite`                | later (см. [`OPEN.md`](OPEN.md))                   |
 
 **Доставка в UI (закреплено):**
@@ -288,7 +292,7 @@ App-`admin` — по политике платформы (шире), отдел�
 
 ## Гость / API solve
 
-localStorage / SQLite; upload при логине; `solve` + `run_mutations`; лимиты START; проверка `schema_version`.
+localStorage / SQLite; upload при логине; `solve` + `run_mutations`; size gates на solve; проверка `schema_version`. Метод **DLN** зарегистрирован в солвере (native + Edge), UI за `PUBLIC_SHOW_DLN` — см. [`OPEN.md`](OPEN.md).
 
 ---
 

@@ -2,7 +2,7 @@
 
 **English only.** Keep this file current when you add/rename routes, packages, or Supabase entrypoints.
 
-Purpose: fast orientation for coding agents. Prefer pointers over copying rules — details live in `AGENTS.md`, `docs/data-model.md`, `docs/ROADMAP.md`, `docs/OPEN.md`.
+Purpose: fast orientation for coding agents. Prefer pointers over copying rules — details live in `AGENTS.md`, `docs/DATA_MODEL.md`, `docs/ROADMAP.md`, `docs/OPEN.md`.
 
 ---
 
@@ -12,7 +12,7 @@ Purpose: fast orientation for coding agents. Prefer pointers over copying rules 
 | ------------------------------------------------ | ------------------------------------------------------------ |
 | Hard rules / migrations / schema_version         | [`../AGENTS.md`](../AGENTS.md) (schema rule at **top**)      |
 | Commit / push / Vercel / Supabase cloud workflow | [`COMMIT_WORKFLOW.md`](COMMIT_WORKFLOW.md)                   |
-| Tables, org/share/trash, RLS intent              | [`data-model.md`](data-model.md)                             |
+| Tables, org/share/trash, RLS intent              | [`DATA_MODEL.md`](DATA_MODEL.md)                             |
 | Design tokens / Cartesia UI                      | [`DESIGN.md`](DESIGN.md)                                     |
 | Shipped status / scope + tree                    | [`ROADMAP.md`](ROADMAP.md)                                   |
 | Open bugs / gated surfaces / deferred backlog    | [`OPEN.md`](OPEN.md)                                         |
