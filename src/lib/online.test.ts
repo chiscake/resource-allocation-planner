@@ -3,6 +3,9 @@ import {
   fetchWithTimeout,
   withTimeout,
   probeSupabase,
+  probeSupabaseEdge,
+  probeOrigin,
+  isLocalWebOrigin,
   isLikelyNetworkFailure,
   NetworkTimeoutError,
   networkFailureMessage,
@@ -78,6 +81,33 @@ describe('probeSupabase', () => {
     await expect(
       probeSupabase('http://127.0.0.1:54321', { fetchImpl, timeoutMs: 100 }),
     ).resolves.toBe(false);
+  });
+});
+
+describe('probeSupabaseEdge / probeOrigin / isLocalWebOrigin', () => {
+  it('probes functions/v1', async () => {
+    const fetchImpl = vi.fn(async () => new Response(null, { status: 404 }));
+    await expect(
+      probeSupabaseEdge('http://127.0.0.1:54321/', { fetchImpl, timeoutMs: 100 }),
+    ).resolves.toBe(true);
+    expect(fetchImpl).toHaveBeenCalledWith(
+      'http://127.0.0.1:54321/functions/v1/',
+      expect.objectContaining({ method: 'GET' }),
+    );
+  });
+
+  it('probes site origin', async () => {
+    const fetchImpl = vi.fn(async () => new Response('ok', { status: 200 }));
+    await expect(probeOrigin('http://127.0.0.1:5400', { fetchImpl, timeoutMs: 100 })).resolves.toBe(
+      true,
+    );
+  });
+
+  it('detects local hostnames', () => {
+    expect(isLocalWebOrigin('localhost')).toBe(true);
+    expect(isLocalWebOrigin('127.0.0.1')).toBe(true);
+    expect(isLocalWebOrigin('192.168.1.10')).toBe(true);
+    expect(isLocalWebOrigin('resource-allocation-planner-taupe.vercel.app')).toBe(false);
   });
 });
 

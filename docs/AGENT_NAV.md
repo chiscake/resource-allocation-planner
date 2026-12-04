@@ -53,14 +53,16 @@ resource-allocation-planner/
 │   │   ├── components/          # chrome/ (AppShell, AppHeader, …) + model/ + graph/
 │   │   ├── i18n/                # ru
 │   │   ├── io/                  # CSV model import/export, Excel/PDF result export, PDF fonts (OFL)
-│   │   ├── online.ts            # fetch timeout + network failure helpers
-│   │   ├── connectivity.svelte.ts # header offline chip (navigator + Supabase probe)
+│   │   ├── online.ts            # fetch timeout + API/Edge/origin probes
+│   │   ├── connectivity.svelte.ts # header status badge (API + Edge + web origin)
+│   │   ├── runtime-config/      # Tauri appsettings + validate/wipe/apply
 │   │   ├── features.ts          # PUBLIC_* UI flags (DLN, orgs)
 │   │   ├── devQuickLogin.ts     # seed accounts for bottom quick-login bar
 │   │   └── platform.ts
 │   ├── service-worker.ts        # PWA shell precache (Kit 2 `$service-worker`; off under Tauri)
 │   └── routes/
 │       ├── +page.svelte         # marketing: Web версия + guest CTA
+│       ├── connection/          # Tauri runtime Supabase URL/key
 │       ├── login/               # guest upload on success
 │       ├── onboarding/          # Tauri wizard
 │       ├── share/[token]/      # public link view (Z)
@@ -94,6 +96,7 @@ resource-allocation-planner/
 - Ignore: `.vercel/`, `supabase/.temp/`, `.env.local` / `.env.cloud` (never commit)
 - Client env canon: `PUBLIC_SUPABASE_URL` + `PUBLIC_SUPABASE_PUBLISHABLE_KEY` (Vercel env name: publishable key, not anon)
 - Vite env file: `vite.env-file` (path, default `.env.local`) or `RAP_ENV_FILE=… pnpm dev`
+- **Desktop runtime config (Tauri):** overrides URL + publishable key via `appsettings.json` in the OS app config dir (`src/lib/runtime-config/`, Rust `read_runtime_appsettings` / `write_runtime_appsettings`). Web stays build-time env only. Changing URL signs out and clears offline IndexedDB (tasks + meta); key-only change signs out. Never accept `sb_secret` / JWT `service_role`. Header status badge probes Supabase API + Edge; on web also the site origin (label «Vercel» or «Локальный сервер»).
 
 **Cloud seed:** `pnpm seed:users:cloud` (reads `.env.cloud` — service role + project URL).
 
@@ -122,10 +125,11 @@ Local (`supabase/config.toml`): `enable_signup = true`, `enable_confirmations = 
 
 | Path                    | Role                                                                                                                             |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                     | Marketing (web) / guest Task 13 → login; Tauri → onboarding or `/app`                                                            |
-| `/login`                | Login / register / MFA challenge; guest upload on session                                                                        |
-| `/app/settings`         | Account settings; TOTP 2FA; active device sessions (list / revoke one / revoke others)                                           |
-| `/onboarding`           | Tauri first-run wizard                                                                                                           |
+| `/`                     | Marketing (web) / guest Task 13 → login; Tauri → `/connection` (first run) → onboarding or `/app`                                |
+| `/connection`           | Tauri-only runtime Supabase URL + publishable key (`appsettings.json` in app config); Skip → onboarding                          |
+| `/login`                | Login / register / MFA challenge; guest upload on session; Tauri link to `/connection`                                           |
+| `/app/settings`         | Account settings; TOTP 2FA; device sessions; Tauri: connection form (also when signed out)                                       |
+| `/onboarding`           | Tauri first-run wizard; link to `/connection`                                                                                    |
 | `/app`                  | Home: new-task CTA, recent (≤6), recent templates mix                                                                            |
 | `/app/create`           | Draft editor + CSV import (sessionStorage); DB insert on first solve                                                             |
 | `/app/tasks`            | All owned roots; search by title; updated_at desc                                                                                |
@@ -162,6 +166,8 @@ Local (`supabase/config.toml`): `enable_signup = true`, `enable_confirmations = 
 | Cloud seed  | `pnpm seed:users:cloud` — same users against linked RAP project                                           |
 | Local stack | `pnpm db:reset` — start + reset + seed + `db:fn:serve`; Edge: `db:fn:serve` / `db:fn:stop`                |
 | Installer   | `pnpm tauri:build` — desktop bundle (local only)                                                          |
+| Runtime cfg | Tauri `appsettings.json` (app config dir); module `src/lib/runtime-config/`; UI `/connection` + settings  |
+| Status chip | `connectivity.svelte.ts` — API + Edge (+ web origin); popover in `AppHeader`                              |
 | Edge        | `solve`, `run_mutations`, `admin-create-user`, `admin-users`, `session-revoke`                            |
 | Venue       | Web = cloud when online (fallback local); Tauri UI toggle                                                 |
 

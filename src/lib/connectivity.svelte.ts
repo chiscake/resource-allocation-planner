@@ -1,15 +1,31 @@
-import { env } from '$env/dynamic/public';
-import { isOnline, probeSupabase, DEFAULT_NETWORK_TIMEOUT_MS } from '$lib/online';
+import { getRuntimeConfig } from '$lib/runtime-config';
+import { isTauri } from '$lib/platform';
+import {
+  isOnline,
+  probeSupabase,
+  probeSupabaseEdge,
+  probeOrigin,
+  isLocalWebOrigin,
+  DEFAULT_NETWORK_TIMEOUT_MS,
+} from '$lib/online';
+
+export type ProbeTriState = boolean | null;
 
 /** Shared connectivity for header chip and offline list fallbacks. */
 export const connectivity = $state({
   /** `navigator.onLine` (OS-level). */
   browserOnline: true,
   /**
-   * Last probe result against Supabase.
+   * Last Supabase API (`/rest/v1`) probe.
    * `null` = not probed yet; `false` = unreachable (show offline chip).
    */
-  apiReachable: null as boolean | null,
+  apiReachable: null as ProbeTriState,
+  /** Supabase Edge (`/functions/v1`). */
+  edgeReachable: null as ProbeTriState,
+  /**
+   * Web shell origin (Vercel / local). Always `null` under Tauri.
+   */
+  siteReachable: null as ProbeTriState,
   probing: false,
 });
 
@@ -25,6 +41,25 @@ export function isAppOnline(): boolean {
   return !isAppOffline();
 }
 
+export type StatusAggregate = 'ok' | 'partial' | 'down' | 'unknown';
+
+export function statusAggregate(): StatusAggregate {
+  if (!connectivity.browserOnline) return 'down';
+  const checks: ProbeTriState[] = [connectivity.apiReachable, connectivity.edgeReachable];
+  if (!isTauri()) checks.push(connectivity.siteReachable);
+  if (checks.every((c) => c === null)) return 'unknown';
+  const known = checks.filter((c): c is boolean => c !== null);
+  if (known.length === 0) return 'unknown';
+  if (known.every((c) => c)) return 'ok';
+  if (known.every((c) => !c)) return 'down';
+  return 'partial';
+}
+
+export function siteStatusLabelKey(): 'statusLineVercel' | 'statusLineLocalSite' {
+  if (typeof window === 'undefined') return 'statusLineVercel';
+  return isLocalWebOrigin(window.location.hostname) ? 'statusLineLocalSite' : 'statusLineVercel';
+}
+
 let started = false;
 let probeTimer: ReturnType<typeof setTimeout> | null = null;
 let pollTimer: ReturnType<typeof setInterval> | null = null;
@@ -32,11 +67,11 @@ let pollTimer: ReturnType<typeof setInterval> | null = null;
 const RECOVER_POLL_MS = 10_000;
 
 function supabaseUrl(): string {
-  return (env.PUBLIC_SUPABASE_URL ?? 'http://127.0.0.1:54321').replace(/\/$/, '');
+  return getRuntimeConfig().supabaseUrl.replace(/\/$/, '');
 }
 
 function anonKey(): string {
-  return env.PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '';
+  return getRuntimeConfig().publishableKey;
 }
 
 function clearRecoverPoll() {
@@ -64,19 +99,35 @@ export async function refreshConnectivityProbe(): Promise<boolean> {
   connectivity.browserOnline = isOnline();
   if (!connectivity.browserOnline) {
     connectivity.apiReachable = false;
+    connectivity.edgeReachable = false;
+    if (!isTauri()) connectivity.siteReachable = false;
     ensureRecoverPoll();
     return false;
   }
   connectivity.probing = true;
   try {
-    const ok = await probeSupabase(supabaseUrl(), {
+    const base = supabaseUrl();
+    const key = anonKey();
+    const apiP = probeSupabase(base, {
       timeoutMs: DEFAULT_NETWORK_TIMEOUT_MS,
-      anonKey: anonKey(),
+      anonKey: key,
     });
-    connectivity.apiReachable = ok;
-    if (ok) clearRecoverPoll();
+    const edgeP = probeSupabaseEdge(base, {
+      timeoutMs: DEFAULT_NETWORK_TIMEOUT_MS,
+      anonKey: key,
+    });
+    const siteP = isTauri()
+      ? Promise.resolve(null as boolean | null)
+      : probeOrigin(window.location.origin, { timeoutMs: DEFAULT_NETWORK_TIMEOUT_MS });
+
+    const [api, edge, site] = await Promise.all([apiP, edgeP, siteP]);
+    connectivity.apiReachable = api;
+    connectivity.edgeReachable = edge;
+    connectivity.siteReachable = isTauri() ? null : site;
+
+    if (api) clearRecoverPoll();
     else ensureRecoverPoll();
-    return ok;
+    return api;
   } finally {
     connectivity.probing = false;
   }
@@ -97,6 +148,8 @@ function onBrowserOnline() {
 function onBrowserOffline() {
   connectivity.browserOnline = false;
   connectivity.apiReachable = false;
+  connectivity.edgeReachable = false;
+  if (!isTauri()) connectivity.siteReachable = false;
   ensureRecoverPoll();
 }
 

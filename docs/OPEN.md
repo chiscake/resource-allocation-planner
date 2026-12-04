@@ -121,6 +121,7 @@ Single backlog of work **not** required for current shipped scope. Prefer editin
 
 ### Product / UX polish
 
+- [ ] Cross-server data migration / export when changing Tauri runtime Supabase URL (today: sign-out + clear offline IDB; cloud data on the old server is left intact)
 - [ ] Re-enable organizations UI (`PUBLIC_SHOW_ORGS=true`) once org flows are productized (admin org CRUD, invites)
 - [ ] Excel (`.xlsx`) model import — today CSV only
 - [ ] Locales beyond **ru** (i18n layout exists; more locales later)

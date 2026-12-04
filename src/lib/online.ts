@@ -60,6 +60,35 @@ export async function withTimeout<T>(
   }
 }
 
+async function probeHttp(
+  url: string,
+  opts?: {
+    timeoutMs?: number;
+    fetchImpl?: typeof fetch;
+    headers?: Record<string, string>;
+  },
+): Promise<boolean> {
+  if (!url) return false;
+  const timeoutMs = opts?.timeoutMs ?? DEFAULT_NETWORK_TIMEOUT_MS;
+  const doFetch = opts?.fetchImpl ?? fetch;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      await doFetch(url, {
+        method: 'GET',
+        signal: controller.signal,
+        headers: opts?.headers,
+      });
+      return true;
+    } finally {
+      clearTimeout(timer);
+    }
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Lightweight reachability check against the Supabase project URL.
  * Hits PostgREST with the publishable key (same CORS path as the JS client).
@@ -71,29 +100,59 @@ export async function probeSupabase(
 ): Promise<boolean> {
   const root = baseUrl.replace(/\/$/, '');
   if (!root) return false;
-  const timeoutMs = opts?.timeoutMs ?? DEFAULT_NETWORK_TIMEOUT_MS;
-  const doFetch = opts?.fetchImpl ?? fetch;
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (opts?.anonKey) {
     headers.apikey = opts.anonKey;
     headers.Authorization = `Bearer ${opts.anonKey}`;
   }
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-      await doFetch(`${root}/rest/v1/`, {
-        method: 'GET',
-        signal: controller.signal,
-        headers,
-      });
-      return true;
-    } finally {
-      clearTimeout(timer);
-    }
-  } catch {
-    return false;
+  return probeHttp(`${root}/rest/v1/`, {
+    timeoutMs: opts?.timeoutMs,
+    fetchImpl: opts?.fetchImpl,
+    headers,
+  });
+}
+
+/** Supabase Edge Functions gateway (`/functions/v1/`). Any HTTP response = up. */
+export async function probeSupabaseEdge(
+  baseUrl: string,
+  opts?: { timeoutMs?: number; fetchImpl?: typeof fetch; anonKey?: string },
+): Promise<boolean> {
+  const root = baseUrl.replace(/\/$/, '');
+  if (!root) return false;
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (opts?.anonKey) {
+    headers.apikey = opts.anonKey;
+    headers.Authorization = `Bearer ${opts.anonKey}`;
   }
+  return probeHttp(`${root}/functions/v1/`, {
+    timeoutMs: opts?.timeoutMs,
+    fetchImpl: opts?.fetchImpl,
+    headers,
+  });
+}
+
+/** Web shell origin (Vercel / local Vite). */
+export async function probeOrigin(
+  origin: string,
+  opts?: { timeoutMs?: number; fetchImpl?: typeof fetch },
+): Promise<boolean> {
+  const root = origin.replace(/\/$/, '');
+  if (!root) return false;
+  return probeHttp(`${root}/`, {
+    timeoutMs: opts?.timeoutMs,
+    fetchImpl: opts?.fetchImpl,
+  });
+}
+
+/** Localhost / private LAN → label as local site, else «Vercel». */
+export function isLocalWebOrigin(hostname: string): boolean {
+  const h = hostname.trim().toLowerCase();
+  if (h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || h === '::1') return true;
+  if (h.endsWith('.local')) return true;
+  if (/^10\.\d+\.\d+\.\d+$/.test(h)) return true;
+  if (/^192\.168\.\d+\.\d+$/.test(h)) return true;
+  if (/^172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+$/.test(h)) return true;
+  return false;
 }
 
 /** Best-effort: offline flag or common fetch/Supabase transport failure text. */

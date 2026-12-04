@@ -1,4 +1,3 @@
-import { env } from '$env/dynamic/public';
 import { resolveVenue } from '$lib/solver/venue';
 import { solveLocal, runMutationsLocal } from '$lib/solver';
 import {
@@ -13,6 +12,7 @@ import {
   type SolveResponse,
 } from '$lib/domain';
 import { supabase } from '$lib/db/supabase';
+import { getRuntimeConfig } from '$lib/runtime-config';
 
 export type SolveCallOpts = {
   method?: SolveMethod;
@@ -28,13 +28,14 @@ async function edgePost<T>(path: string, body: unknown): Promise<T> {
   if (!token) {
     throw new Error('auth_required_for_cloud');
   }
-  const base = env.PUBLIC_SUPABASE_URL ?? 'http://127.0.0.1:54321';
+  const cfg = getRuntimeConfig();
+  const base = cfg.supabaseUrl;
   const res = await fetch(`${base}/functions/v1/${path}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
-      apikey: env.PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '',
+      apikey: cfg.publishableKey,
     },
     body: JSON.stringify(body),
   });

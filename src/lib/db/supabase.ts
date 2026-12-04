@@ -1,7 +1,40 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { env } from '$env/dynamic/public';
+import {
+  getRuntimeConfig,
+  loadRuntimeConfig,
+  type RuntimeConnectionConfig,
+} from '$lib/runtime-config';
 
-const url = env.PUBLIC_SUPABASE_URL ?? 'http://127.0.0.1:54321';
-const key = env.PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '';
+function createFromConfig(cfg: RuntimeConnectionConfig): SupabaseClient {
+  return createClient(cfg.supabaseUrl, cfg.publishableKey, {
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true,
+    },
+  });
+}
 
-export const supabase: SupabaseClient = createClient(url, key);
+/** Live-binding client — reassigned on config hot-swap. */
+export let supabase: SupabaseClient = createFromConfig(getRuntimeConfig());
+
+let initPromise: Promise<SupabaseClient> | null = null;
+
+/** Ensure runtime config is loaded and the client matches it. */
+export async function ensureSupabaseReady(): Promise<SupabaseClient> {
+  if (!initPromise) {
+    initPromise = (async () => {
+      const cfg = await loadRuntimeConfig();
+      supabase = createFromConfig(cfg);
+      return supabase;
+    })();
+  }
+  return initPromise;
+}
+
+/** Replace the singleton after a successful Save/Reset. */
+export function recreateSupabase(cfg: RuntimeConnectionConfig): SupabaseClient {
+  supabase = createFromConfig(cfg);
+  initPromise = Promise.resolve(supabase);
+  return supabase;
+}
