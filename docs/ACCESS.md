@@ -8,12 +8,12 @@ Sources checked: `AppShell` / `AppSidebar` / `AppHeader`, `local-session.ts`, `d
 
 ## Columns
 
-| Mode                  | Meaning                                                                                                                                                                                                                                                      |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Guest**             | No login. Includes guest slot on `/app` (+ `/app/guest`), public catalog use → guest slot, and `/share/[token]`.                                                                                                                                             |
-| **Signed-in online**  | Local Auth session present and Supabase reachable (`isAppOnline()`).                                                                                                                                                                                         |
+| Mode                  | Meaning                                                                                                                                                                                                                                                                                                                 |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Guest**             | No login. Includes guest slot on `/app` (+ `/app/guest`), public catalog use → guest slot, and `/share/[token]`.                                                                                                                                                                                                        |
+| **Signed-in online**  | Local Auth session present and Supabase reachable (`isAppOnline()`).                                                                                                                                                                                                                                                    |
 | **Signed-in offline** | Local Auth session still in the client store (`getLocalUser` / `getSession`), but browser offline **or** Supabase probe failed (`isAppOffline()`). IndexedDB caches + local solver; dirty rows; on reconnect `syncDirtyTasks` auto-pushes dirty owned tasks (see footnote 14) and the task page keeps manual **Retry**. |
-| **Demo**              | Tauri-only offline persona for seeded `demo@example.com`: after Auth fails, local demo session (fixed user id) + bundled public templates. Online, the same email is a normal seeded Auth user (use **Signed-in** columns). Guest path stays separate.       |
+| **Demo**              | Tauri-only offline persona for seeded `demo@example.com`: after Auth fails, local demo session (fixed user id) + bundled public templates. Online, the same email is a normal seeded Auth user (use **Signed-in** columns). Guest path stays separate.                                                                  |
 
 ### Cell legend
 
@@ -132,15 +132,15 @@ Sidebar: guests see Home + Public templates; auth-only items show as locked → 
 
 Detection: `navigator.onLine` **or** failed probe to `PUBLIC_SUPABASE_URL` (`connectivity.svelte.ts`). Header shows offline chip. Unknown probe (`apiReachable === null`) still **allows** network attempts.
 
-| Layer                                                                                               | Behavior                                                                                                                            |
-| --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Guest workspace                                                                                     | Unaffected (localStorage + local solver).                                                                                           |
-| Signed-in lists (home/tasks/templates/public catalog)                                               | Prefer last IndexedDB snapshot; banner + `ListRefreshBar`.                                                                          |
+| Layer                                                                                               | Behavior                                                                                                                                                                  |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Guest workspace                                                                                     | Unaffected (localStorage + local solver).                                                                                                                                 |
+| Signed-in lists (home/tasks/templates/public catalog)                                               | Prefer last IndexedDB snapshot; banner + `ListRefreshBar`.                                                                                                                |
 | Open task                                                                                           | Serve IDB cache if present; else load error + Retry. Dirty local edits kept; auto-sync on reconnect, or Retry. Never-synced local roots open from cache (no «not found»). |
-| Create first solve                                                                                  | May create **dirty** local root (`createSolveNodeOfflineLocal`).                                                                    |
-| Cloud solve / share / comments / admin / moderation / notifications / compare / graph / trash / org | Fail or empty until API returns.                                                                                                    |
-| Auth (login, MFA, signup confirm)                                                                   | Fail until Auth is up. Existing local session can still open cached UI.                                                             |
-| Paused/frozen project                                                                               | Same as probe failure (`apiReachable === false`) once requests time out.                                                            |
+| Create first solve                                                                                  | May create **dirty** local root (`createSolveNodeOfflineLocal`).                                                                                                          |
+| Cloud solve / share / comments / admin / moderation / notifications / compare / graph / trash / org | Fail or empty until API returns.                                                                                                                                          |
+| Auth (login, MFA, signup confirm)                                                                   | Fail until Auth is up. Existing local session can still open cached UI.                                                                                                   |
+| Paused/frozen project                                                                               | Same as probe failure (`apiReachable === false`) once requests time out.                                                                                                  |
 
 ---
 

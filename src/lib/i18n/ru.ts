@@ -817,6 +817,9 @@ const ru = {
   solveCloudAria: 'Рассчитать в облаке',
   solveCloudHint:
     'Облако — для крупных задач. Пошаговый разбор доступен только при локальном расчёте.',
+  /** After cloud button when Edge/API unreachable — ran locally instead. */
+  solveCloudUnavailableLocal:
+    'Сервер облачного расчёта недоступен. Посчитали на этом устройстве (библиотека).',
   grantAccess: 'Открыть доступ',
   grantPlaceholder: 'Email или код пользователя',
   grantHint: 'Укажите email или код пользователя.',
