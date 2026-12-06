@@ -65,7 +65,7 @@ resource-allocation-planner/
 │   ├── functions/               # solve, run_mutations, admin-create-user, admin-users
 │   └── seed.sql                 # noop; users via seed:users
 ├── src-tauri/
-├── LICENSE / README.md          # MIT + RU overview
+├── LICENSE / README.md          # ISC + RU overview
 └── docs/                        # ROADMAP, OPEN, AGENT_NAV, DATA_MODEL, DESIGN, COMMIT_WORKFLOW, ACCESS, course/, uml/, deliverables/ (ОПР.КП.md + images)
 ```
 

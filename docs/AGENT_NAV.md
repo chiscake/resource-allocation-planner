@@ -83,7 +83,7 @@ resource-allocation-planner/
 │   │   └── _shared/solver/      # Edge mirror: registry + methods (keep ↔ src/lib/solver)
 │   └── seed.sql                 # noop; users via seed:users
 ├── src-tauri/
-├── LICENSE                      # MIT (2026 chiscake)
+├── LICENSE                      # ISC (2026 Oleshkevich Kirill)
 ├── README.md                    # product overview (RU)
 └── docs/
     ├── uml/                     # course UML: deployment, use-case, sequence, classes

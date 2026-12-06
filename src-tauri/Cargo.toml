@@ -2,9 +2,9 @@
 name = "resource-allocation-planner"
 version = "1.0.0"
 description = "Resource Allocation Planner"
-authors = ["you"]
+authors = ["chiscake"]
 edition = "2021"
-license = "MIT"
+license = "ISC"
 
 [lib]
 name = "resource_allocation_planner_lib"

@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/chiscake/resource-allocation-planner/actions/workflows/ci.yml/badge.svg)](https://github.com/chiscake/resource-allocation-planner/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/chiscake/resource-allocation-planner)](https://github.com/chiscake/resource-allocation-planner/releases/tag/v1.0.0)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![License: ISC](https://img.shields.io/badge/License-ISC-blue.svg)](./LICENSE)
 
 Клиент-серверное приложение для задач линейного распределения ресурсов (ЛП): шаблоны, дерево узлов `solve_nodes` (глубина ≤ 1), what-if, сравнение, общий доступ по ссылке и десктопная оболочка на Tauri.
 
@@ -113,4 +113,4 @@ CI: `.github/workflows/ci.yml` (PR/`dev`). Релиз установщиков: 
 
 ## Лицензия
 
-[MIT](./LICENSE) © 2026 chiscake.
+[ISC](./LICENSE) © 2026 Oleshkevich Kirill.
