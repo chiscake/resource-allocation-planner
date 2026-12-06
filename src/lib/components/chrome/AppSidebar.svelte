@@ -289,7 +289,7 @@
       class={[
         'flex w-full items-center rounded-md text-sm font-medium text-text transition-colors duration-200 hover:bg-surface',
         'max-md:gap-1',
-        chrome.navCollapsed ? 'md:justify-center md:gap-0' : 'md:gap-1',
+        chrome.navCollapsed ? 'md:gap-0' : 'md:gap-1',
       ]}
       title={badgeLabel}
       aria-label={t('statusBadgeTitle')}
@@ -334,6 +334,15 @@
               aria-hidden="true"
             ></span>
             <span class="min-w-0 flex-1 truncate">{t('statusLineApi')}</span>
+            <span
+              class="inline-flex size-4 shrink-0 cursor-help items-center justify-center rounded-full text-[11px] font-medium text-text-faint hover:bg-surface hover:text-text-muted"
+              title={t('statusLineApiHint')}
+              aria-label={t('statusLineApiHint')}
+              role="img"
+              onclick={(e) => e.stopPropagation()}
+            >
+              ?
+            </span>
             <span class="sr-only">{probeStateLabel(connectivity.apiReachable)}</span>
           </li>
           <li class="flex items-center gap-2">
@@ -343,6 +352,15 @@
               aria-hidden="true"
             ></span>
             <span class="min-w-0 flex-1 truncate">{t('statusLineEdge')}</span>
+            <span
+              class="inline-flex size-4 shrink-0 cursor-help items-center justify-center rounded-full text-[11px] font-medium text-text-faint hover:bg-surface hover:text-text-muted"
+              title={t('statusLineEdgeHint')}
+              aria-label={t('statusLineEdgeHint')}
+              role="img"
+              onclick={(e) => e.stopPropagation()}
+            >
+              ?
+            </span>
             <span class="sr-only">{probeStateLabel(connectivity.edgeReachable)}</span>
           </li>
           {#if !isTauri()}
