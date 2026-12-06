@@ -129,7 +129,7 @@ Local (`supabase/config.toml`): `enable_signup = true`, `enable_confirmations = 
 | `/`                     | Marketing (web) / guest Task 13 → login; Tauri → `/connection` (first run) → onboarding or `/app`                                |
 | `/connection`           | Tauri-only runtime Supabase URL + publishable key (`appsettings.json` in app config); Skip → onboarding                          |
 | `/login`                | Login / register / MFA challenge; guest upload on session; Tauri link to `/connection`                                           |
-| `/app/settings`         | Account settings; TOTP 2FA; device sessions; Tauri: connection form (also when signed out)                                       |
+| `/app/settings`         | Account settings; TOTP 2FA; device sessions; Tauri: connection form + local-data reset (also when signed out)                    |
 | `/onboarding`           | Tauri first-run wizard; link to `/connection`                                                                                    |
 | `/app`                  | Home: new-task CTA, recent (≤6), recent templates mix                                                                            |
 | `/app/create`           | Draft editor + CSV import (sessionStorage); DB insert on first solve                                                             |

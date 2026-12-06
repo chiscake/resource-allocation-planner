@@ -1,4 +1,4 @@
-import { getOfflineBackend } from '$lib/db/offline-idb';
+import { clearOfflineIdb } from '$lib/db/reset-local';
 import { recreateSupabase, supabase } from '$lib/db/supabase';
 import {
   getRuntimeConfig,
@@ -7,12 +7,6 @@ import {
   type RuntimeConnectionConfig,
 } from './index';
 import { wipeKindForChange } from './wipe';
-
-async function clearOfflineIdb(): Promise<void> {
-  const backend = getOfflineBackend();
-  await backend.clear('tasks');
-  await backend.clear('meta');
-}
 
 async function applyWipe(kind: ReturnType<typeof wipeKindForChange>): Promise<void> {
   if (kind === 'none') return;

@@ -115,16 +115,17 @@ Sidebar: guests see Home + Public templates; auth-only items show as locked → 
 
 ## Web vs Tauri
 
-| Concern               | Web                                                            | Tauri                                                                                 |
-| --------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Entry `/`             | → `/app`                                                       | First run → `/onboarding`, then `/app`                                                |
-| `/onboarding`         | Redirects away                                                 | Desktop wizard (guest vs login)                                                       |
-| Demo offline Auth     | **No** — `demo@` is online seed only                           | **Yes** — Auth first, then offline demo session for `demo@` + seed password¹⁰         |
-| Service worker        | Registered (PWA shell precache; never caches Supabase API)     | **Off** (`svelte.config.js` `serviceWorker.register` false when `TAURI_ENV_PLATFORM`) |
-| Offline data          | IDB + guest `localStorage` + SW shell                          | IDB + guest `localStorage` + bundled public catalog for demo¹⁰ (no SW)                |
-| Compute               | Default **local**; optional cloud Edge when signed-in + online | Same dual path; UI historically emphasizes local                                      |
-| Device sessions label | `platform: web`                                                | `platform: tauri`                                                                     |
-| Adapter               | Static SPA / Vercel                                            | Static shell inside installer                                                         |
+| Concern               | Web                                                            | Tauri                                                                                                                                                 |
+| --------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Entry `/`             | → `/app`                                                       | First run → `/onboarding`, then `/app`                                                                                                                |
+| `/onboarding`         | Redirects away                                                 | Desktop wizard (guest vs login)                                                                                                                       |
+| Demo offline Auth     | **No** — `demo@` is online seed only                           | **Yes** — Auth first, then offline demo session for `demo@` + seed password¹⁰                                                                         |
+| Service worker        | Registered (PWA shell precache; never caches Supabase API)     | **Off** (`svelte.config.js` `serviceWorker.register` false when `TAURI_ENV_PLATFORM`)                                                                 |
+| Offline data          | IDB + guest `localStorage` + SW shell                          | IDB + guest `localStorage` + bundled public catalog for demo¹⁰ (no SW)                                                                                |
+| Compute               | Default **local**; optional cloud Edge when signed-in + online | Same dual path; UI historically emphasizes local                                                                                                      |
+| Device sessions label | `platform: web`                                                | `platform: tauri`                                                                                                                                     |
+| Local data reset      | —                                                              | Settings «Сбросить локальные данные»: sign-out + clear IDB + `localStorage`/`sessionStorage` → `/` (connection/onboarding). Keeps `appsettings.json`. |
+| Adapter               | Static SPA / Vercel                                            | Static shell inside installer                                                                                                                         |
 
 ---
 

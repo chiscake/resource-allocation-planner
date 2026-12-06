@@ -57,6 +57,14 @@ const ru = {
   connectionOpenLink: 'Настройки сервера',
   connectionSettingsTitle: 'Сервер',
   connectionSettingsHint: 'Адрес Supabase и публичный ключ для этого устройства.',
+  settingsLocalDataTitle: 'Данные на устройстве',
+  settingsLocalDataHint:
+    'Удаляет локальный кэш, черновики и настройки интерфейса. Адрес сервера не меняется. После сброса снова откроется знакомство с приложением.',
+  settingsLocalDataReset: 'Сбросить локальные данные',
+  settingsLocalDataConfirmTitle: 'Сбросить данные на устройстве?',
+  settingsLocalDataConfirmBody:
+    'Будут удалены локальные задачи, шаблоны, сравнения, гостевая задача и другие данные на этом устройстве. Сессия завершится. Данные на сервере не затронуты.',
+  settingsLocalDataConfirm: 'Сбросить',
   statusBadgeOk: 'Соединение активно',
   statusBadgePartial: 'Частичная недоступность',
   statusBadgeDown: 'Нет соединения',
