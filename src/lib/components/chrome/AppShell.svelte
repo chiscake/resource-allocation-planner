@@ -9,6 +9,7 @@
   import { clearDemoOfflineSession, isDemoOfflineSession } from '$lib/db/demo-session';
   import { DEMO_ACCOUNT_EMAIL } from '$lib/demo/account';
   import { syncDirtyTasks } from '$lib/db/sync-task';
+  import { waitForWrites } from '$lib/db/inflight-writes';
   import { toast } from 'svelte-sonner';
   import { getLocalUser } from '$lib/db/local-session';
   import { ensureBundledPublicTemplatesIfEmpty } from '$lib/db/offline-templates';
@@ -125,6 +126,9 @@
   }
 
   async function logout() {
+    // Let an in-flight solve finish saving, then flush dirty tasks while the JWT still exists.
+    await waitForWrites();
+    if (authUserId && !isAppOffline()) await syncDirtyTasks(authUserId);
     clearDemoOfflineSession();
     await supabase.auth.signOut({ scope: 'local' });
     location.href = '/app';

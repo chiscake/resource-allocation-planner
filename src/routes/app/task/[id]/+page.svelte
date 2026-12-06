@@ -10,6 +10,7 @@
   import { softDeleteSolveNode } from '$lib/db/soft-delete';
   import { solveModel, runMutations } from '$lib/api/solve';
   import { pushTaskTree } from '$lib/db/sync-task';
+  import { trackWrite } from '$lib/db/inflight-writes';
   import { logSolverMismatches } from '$lib/db/solver-mismatch';
   import {
     cloneModel,
@@ -877,7 +878,11 @@
     await logSolverMismatches(rows);
   }
 
-  async function doSolve(cloud = false) {
+  function doSolve(cloud = false): Promise<void> {
+    return trackWrite(doSolveInner(cloud));
+  }
+
+  async function doSolveInner(cloud = false) {
     if (!node || !session.model || !session.methodReady) return;
     error = '';
     let persisted = false;

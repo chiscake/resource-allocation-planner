@@ -13,6 +13,7 @@
   } from '$lib/online';
   import { isAppOffline } from '$lib/connectivity.svelte';
   import { findCachedTemplateRow } from '$lib/db/offline-templates';
+  import { trackWrite } from '$lib/db/inflight-writes';
   import { getCachedTask, putCachedTask, type CachedSolveNode } from '$lib/db/offline-tasks';
   import {
     blankTaskDraft,
@@ -194,7 +195,11 @@
     }
   }
 
-  async function doSolve(cloud = false) {
+  function doSolve(cloud = false): Promise<void> {
+    return trackWrite(doSolveInner(cloud));
+  }
+
+  async function doSolveInner(cloud = false) {
     let createdId: string | null = null;
     const cycle = await session.runSolveCycle(cloudTransport, {
       cloud,
