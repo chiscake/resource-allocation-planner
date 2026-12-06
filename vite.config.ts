@@ -55,7 +55,7 @@ const host = process.env.TAURI_DEV_HOST;
 const underTauriCli = Boolean(process.env.TAURI_ENV_PLATFORM);
 
 /**
- * Reserved Labs ports (see Labs/AGENTS.md → resource-allocation-planner 5400–5409):
+ * Reserved ports (block 5400–5409):
  * - `pnpm dev` (web): Vite 5400, HMR 5401
  * - `tauri:dev`: Vite 5402, HMR 5403
  */
