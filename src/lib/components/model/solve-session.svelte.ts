@@ -152,6 +152,8 @@ export function createSolveSession(init?: {
   let lastTrace = $state<SolveTrace | null>(null);
   let verifyReport = $state<VerifyReport | null>(null);
   let lastWasCloud = $state(false);
+  /** Cloud button was used, but Edge was unreachable → local (usually library) response. */
+  let cloudFellBackToLocal = $state(false);
   let gaPreset = $state<GaPresetId>('balanced');
   let gaConfig = $state<Partial<GaRunConfig>>({ seed: GA_DEFAULT_SEED });
   let dlnPreset = $state<DlnPresetId>('precise');
@@ -225,6 +227,7 @@ export function createSolveSession(init?: {
       lastTrace = null;
       verifyReport = null;
       lastWasCloud = false;
+      cloudFellBackToLocal = false;
     }
   }
 
@@ -260,6 +263,7 @@ export function createSolveSession(init?: {
     lastTrace = next.lastResponse?.trace ?? next.lastTrace ?? null;
     verifyReport = next.verifyReport ?? null;
     lastWasCloud = next.lastWasCloud ?? false;
+    cloudFellBackToLocal = false;
   }
 
   function applyVerify(report: VerifyReport) {
@@ -292,6 +296,7 @@ export function createSolveSession(init?: {
     if (!model || busy || !methodReady) return null;
     busy = true;
     error = '';
+    cloudFellBackToLocal = false;
     try {
       const snapshot = $state.snapshot(model);
       const method = tabToSolveMethod(activeTab);
@@ -309,6 +314,7 @@ export function createSolveSession(init?: {
       lastResponse = response;
       lastTrace = response.trace ?? null;
       lastWasCloud = cloud;
+      cloudFellBackToLocal = cloud && response.solver_meta?.venue === 'local';
       whatIfItems = [];
       verifyReport = null;
       solveEpoch += 1;
@@ -464,6 +470,9 @@ export function createSolveSession(init?: {
     },
     set lastWasCloud(v: boolean) {
       lastWasCloud = v;
+    },
+    get cloudFellBackToLocal() {
+      return cloudFellBackToLocal;
     },
     get gaPreset() {
       return gaPreset;

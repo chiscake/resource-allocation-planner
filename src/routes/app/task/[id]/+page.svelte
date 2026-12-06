@@ -9,6 +9,8 @@
   import { classifyShareIdentifier, isSelfShareIdentifier } from '$lib/db/share-grant';
   import { softDeleteSolveNode } from '$lib/db/soft-delete';
   import { solveModel, runMutations } from '$lib/api/solve';
+  import { pushTaskTree } from '$lib/db/sync-task';
+  import { trackWrite } from '$lib/db/inflight-writes';
   import { logSolverMismatches } from '$lib/db/solver-mismatch';
   import {
     cloneModel,
@@ -421,6 +423,17 @@
           pendingRetry = preserveSession ? 'save' : 'load';
           return;
         }
+        if (!e1 && cached?.dirty) {
+          // Created/edited offline and not on the server yet: open the local copy.
+          if (!preserveSession) {
+            applyFromCacheRecord(cached);
+            await applyCachedShareAccess(cached);
+          } else {
+            error = t('taskSolveSaveOffline');
+            pendingRetry = 'save';
+          }
+          return;
+        }
         error = e1?.message ?? t('notFound');
         pendingRetry = null;
         node = null;
@@ -538,8 +551,17 @@
       solver_meta: solverMeta ?? null,
       updated_at: stamp,
     };
+    const keepLocal = async (msg: string) => {
+      error = msg;
+      session.error = '';
+      pendingRetry = 'save';
+      await writeTaskCache(true);
+      return false;
+    };
+    // Demo-offline has no JWT: RLS would silently match zero rows, so never try the cloud.
+    if (isAppOffline()) return keepLocal(t('taskSolveSaveOffline'));
     try {
-      const { error: upErr } = await withTimeout(
+      const { data, error: upErr } = await withTimeout(
         supabase
           .from('solve_nodes')
           .update({
@@ -548,15 +570,16 @@
             solver_meta: solverMeta ?? null,
             updated_at: stamp,
           })
-          .eq('id', node.id),
+          .eq('id', node.id)
+          .select('id'),
         DEFAULT_NETWORK_TIMEOUT_MS,
       );
-      if (upErr) {
-        error = networkFailureMessage(upErr, t('taskSolveSaveOffline'));
-        session.error = '';
-        pendingRetry = 'save';
-        await writeTaskCache(true);
-        return false;
+      if (upErr) return keepLocal(networkFailureMessage(upErr, t('taskSolveSaveOffline')));
+      if (!data?.length) {
+        // Task was created offline and never reached the server: insert it now.
+        const pushed = await pushTaskTree(toCachedNode(node), []);
+        if (!pushed.ok)
+          return keepLocal(networkFailureMessage(pushed.error, t('taskSolveSaveOffline')));
       }
       error = '';
       session.error = '';
@@ -564,11 +587,7 @@
       await writeTaskCache(false);
       return true;
     } catch (e) {
-      error = networkFailureMessage(e, t('taskSolveSaveOffline'));
-      session.error = '';
-      pendingRetry = 'save';
-      await writeTaskCache(true);
-      return false;
+      return keepLocal(networkFailureMessage(e, t('taskSolveSaveOffline')));
     }
   }
 
@@ -579,16 +598,29 @@
       return;
     }
     if (pendingRetry === 'save') {
-      if (!session.model) return;
+      if (!node) return;
       error = '';
       session.error = '';
-      const ok = await persistSolveOutcome(
-        session.model,
-        session.result,
-        session.lastResponse?.solver_meta ?? node?.solver_meta,
-      );
-      if (!ok) return;
-      // After a successful save retry, refresh kids/share if we can; keep session if reload fails.
+      await refreshConnectivityProbe();
+      if (isAppOffline()) {
+        error = t('taskSolveSaveOffline');
+        return;
+      }
+      const model = session.model ?? node.model;
+      node = {
+        ...node,
+        model,
+        result: session.model ? session.result : node.result,
+        updated_at: new Date().toISOString(),
+      };
+      const pushed = await pushTaskTree(toCachedNode(node), children.map(toCachedNode));
+      if (!pushed.ok) {
+        error = networkFailureMessage(pushed.error, t('taskSolveSaveOffline'));
+        await writeTaskCache(true);
+        return;
+      }
+      pendingRetry = null;
+      await writeTaskCache(false);
       await load();
     }
   }
@@ -610,21 +642,52 @@
     return true;
   }
 
+  type RootPatch = Partial<Pick<NodeRow, 'title' | 'is_favorite' | 'active_what_if_generation'>>;
+
+  /** Update root fields; falls back to a local dirty edit when offline / not yet on the server. */
+  async function patchRoot(patch: RootPatch): Promise<{ error?: string; local?: boolean }> {
+    if (!node) return { error: t('notFound') };
+    const stamp = new Date().toISOString();
+    let local = isAppOffline();
+    if (!local) {
+      try {
+        const { data, error: upErr } = await withTimeout(
+          supabase
+            .from('solve_nodes')
+            .update({ ...patch, updated_at: stamp })
+            .eq('id', node.id)
+            .select('id'),
+          DEFAULT_NETWORK_TIMEOUT_MS,
+        );
+        if (upErr) {
+          if (!isLikelyNetworkFailure(upErr)) return { error: upErr.message };
+          local = true;
+        } else if (!data?.length) {
+          local = true;
+        }
+      } catch (e) {
+        if (!isLikelyNetworkFailure(e))
+          return { error: e instanceof Error ? e.message : String(e) };
+        local = true;
+      }
+    }
+    node = { ...node, ...patch, updated_at: stamp };
+    if (local) {
+      pendingRetry = 'save';
+      error = t('taskSaveOffline');
+      await writeTaskCache(true);
+    }
+    return { local };
+  }
+
   async function setActiveWhatIfGeneration(next: number | null): Promise<boolean> {
     if (!node) return false;
-    const { error: upErr } = await supabase
-      .from('solve_nodes')
-      .update({
-        active_what_if_generation: next,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', node.id);
-    if (upErr) {
-      error = upErr.message;
+    const res = await patchRoot({ active_what_if_generation: next });
+    if (res.error) {
+      error = res.error;
       return false;
     }
     activeWhatIfGeneration = next;
-    node = { ...node, active_what_if_generation: next };
     return true;
   }
 
@@ -649,9 +712,7 @@
     if (!node) return false;
     const nextGen = nextGenerationNumber(generations);
     if (!(await softDeleteActiveSensitivity())) return false;
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getLocalUser();
     if (!user) {
       error = t('noSession');
       return false;
@@ -690,6 +751,106 @@
     return setActiveWhatIfGeneration(nextGen);
   }
 
+  function makeLocalKid(
+    ownerId: string,
+    gen: number,
+    fields: Pick<NodeRow, 'kind' | 'title' | 'model' | 'mutation' | 'result' | 'solver_meta'>,
+  ): NodeRow {
+    return {
+      id: crypto.randomUUID(),
+      parent_id: node!.id,
+      org_id: node!.org_id,
+      org_visibility: node!.org_visibility,
+      is_favorite: false,
+      owner_id: ownerId,
+      deleted_at: null,
+      active_what_if_generation: null,
+      what_if_generation: gen,
+      updated_at: new Date().toISOString(),
+      created_at: null,
+      ...fields,
+    };
+  }
+
+  async function commitLocalTree(gen: number) {
+    if (!node) return;
+    activeWhatIfGeneration = gen;
+    node = { ...node, active_what_if_generation: gen, updated_at: new Date().toISOString() };
+    showEmptyCurrentSlot = false;
+    genIndex = defaultPagerIndex(
+      buildPagerSlots(collectGenerations(children), gen, { includeEmptyCurrent: false }),
+    );
+    pendingRetry = 'save';
+    error = t('taskSaveOffline');
+    await writeTaskCache(true);
+  }
+
+  /** Offline / failed cloud write: keep the pack as local kids (created_at null) so the table renders. */
+  async function stageLocalSensitivity(pack: RunMutationsResponse) {
+    if (!node) return;
+    const local = await getLocalUser();
+    const ownerId = local?.id ?? node.owner_id;
+    const nextGen = nextGenerationNumber(generations);
+    const now = new Date().toISOString();
+    const archived = children.map((c) =>
+      !c.deleted_at && (isSensitivityChild(c) || isWhatIfBase(c)) ? { ...c, deleted_at: now } : c,
+    );
+    const baseRow = makeLocalKid(ownerId, nextGen, {
+      kind: KIND_WHAT_IF_BASE,
+      title: t('whatIf'),
+      model: node.model,
+      mutation: null,
+      result: node.result,
+      solver_meta: node.solver_meta ?? null,
+    });
+    const rows = pack.items.map((item) =>
+      makeLocalKid(ownerId, nextGen, {
+        kind: KIND_SENSITIVITY,
+        title: item.mutation.label ?? item.mutation.kind,
+        model: item.model,
+        mutation: item.mutation,
+        result: item.response.result ?? null,
+        solver_meta: item.response.solver_meta,
+      }),
+    );
+    children = [...archived, baseRow, ...rows];
+    await commitLocalTree(nextGen);
+  }
+
+  async function stageLocalInteractive(payload: InteractiveScenarioPayload) {
+    if (!node) return;
+    const { row, result, solver_meta } = payload;
+    const local = await getLocalUser();
+    const ownerId = local?.id ?? node.owner_id;
+    const added: NodeRow[] = [];
+    let gen = activeWhatIfGeneration;
+    if (gen == null) {
+      gen = nextGenerationNumber(generations);
+      added.push(
+        makeLocalKid(ownerId, gen, {
+          kind: KIND_WHAT_IF_BASE,
+          title: t('whatIf'),
+          model: interactiveBaseModel ?? node.model,
+          mutation: null,
+          result: interactiveBaseResult ?? node.result,
+          solver_meta: session.lastResponse?.solver_meta ?? node.solver_meta ?? null,
+        }),
+      );
+    }
+    added.push(
+      makeLocalKid(ownerId, gen, {
+        kind: KIND_SENSITIVITY,
+        title: row.title,
+        model: row.mutatedModel,
+        mutation: row.mutation,
+        result,
+        solver_meta,
+      }),
+    );
+    children = [...children, ...added];
+    await commitLocalTree(gen);
+  }
+
   async function onVerifyReport(report: VerifyReport) {
     if (!report.anyMismatch || !node) return;
     const rows = [];
@@ -717,7 +878,11 @@
     await logSolverMismatches(rows);
   }
 
-  async function doSolve(cloud = false) {
+  function doSolve(cloud = false): Promise<void> {
+    return trackWrite(doSolveInner(cloud));
+  }
+
+  async function doSolveInner(cloud = false) {
     if (!node || !session.model || !session.methodReady) return;
     error = '';
     let persisted = false;
@@ -747,6 +912,9 @@
       if (!error) error = session.error || t('taskSolveSaveOffline');
       session.error = '';
       pendingRetry = 'save';
+      if (session.includeSensitivity && cycle.mutationsResponse?.status === 'done') {
+        await stageLocalSensitivity(cycle.mutationsResponse);
+      }
       return;
     }
 
@@ -754,7 +922,12 @@
       if (cycle.mutationsResponse?.status === 'done') {
         showEmptyCurrentSlot = false;
         const wiOk = await persistSensitivityKids(cycle.mutationsResponse);
-        if (!wiOk) return;
+        if (!wiOk) {
+          if (isAppOffline() || isLikelyNetworkFailure(error)) {
+            await stageLocalSensitivity(cycle.mutationsResponse);
+          }
+          return;
+        }
         await load();
       } else if (!cycle.mutationsResponse) {
         // Sensitivity enabled but no mutation families → archive + empty current.
@@ -959,8 +1132,12 @@
 
   async function toggleFavorite() {
     if (!node) return;
-    await supabase.from('solve_nodes').update({ is_favorite: !node.is_favorite }).eq('id', node.id);
-    await load();
+    const res = await patchRoot({ is_favorite: !node.is_favorite });
+    if (res.error) {
+      error = res.error;
+      return;
+    }
+    if (!res.local) await load();
   }
 
   async function createShareLink() {
@@ -1316,9 +1493,11 @@
     session.busy = true;
     error = '';
     try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
+      if (isAppOffline() || pendingRetry === 'save') {
+        await stageLocalInteractive(payload);
+        return;
+      }
+      const user = await getLocalUser();
       if (!user) {
         error = t('noSession');
         return;
@@ -1357,6 +1536,10 @@
         };
         const { error: insErr } = await supabase.from('solve_nodes').insert([baseRow, sensRow]);
         if (insErr) {
+          if (isLikelyNetworkFailure(insErr)) {
+            await stageLocalInteractive(payload);
+            return;
+          }
           error = insErr.message;
           return;
         }
@@ -1377,6 +1560,10 @@
           what_if_generation: gen,
         });
         if (insErr) {
+          if (isLikelyNetworkFailure(insErr)) {
+            await stageLocalInteractive(payload);
+            return;
+          }
           error = insErr.message;
           return;
         }
@@ -1485,16 +1672,8 @@
     if (!node) return;
     const title = nextTitle.trim();
     if (!title || title === node.title) return;
-    const stamp = new Date().toISOString();
-    const { error: upErr } = await supabase
-      .from('solve_nodes')
-      .update({ title, updated_at: stamp })
-      .eq('id', node.id);
-    if (upErr) {
-      error = networkFailureMessage(upErr, t('taskSaveOffline')) || t('titleSaveFailed');
-      return;
-    }
-    node = { ...node, title, updated_at: stamp };
+    const res = await patchRoot({ title });
+    if (res.error) error = res.error || t('titleSaveFailed');
   }
 </script>
 

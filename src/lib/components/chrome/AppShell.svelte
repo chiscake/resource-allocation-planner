@@ -6,6 +6,14 @@
   import type { User } from '@supabase/supabase-js';
   import { supabase } from '$lib/db/supabase';
   import { startDevicePresenceTracking } from '$lib/db/device-sessions';
+  import { clearDemoOfflineSession, isDemoOfflineSession } from '$lib/db/demo-session';
+  import { DEMO_ACCOUNT_EMAIL } from '$lib/demo/account';
+  import { syncAll } from '$lib/db/sync-all';
+  import { reconcileDemoIdentity } from '$lib/db/demo-identity';
+  import { waitForWrites } from '$lib/db/inflight-writes';
+  import { toast } from 'svelte-sonner';
+  import { getLocalUser } from '$lib/db/local-session';
+  import { ensureBundledPublicTemplatesIfEmpty } from '$lib/db/offline-templates';
   import AppHeader from '$lib/components/chrome/AppHeader.svelte';
   import AppSidebar from '$lib/components/chrome/AppSidebar.svelte';
   import DevQuickLoginBar from '$lib/components/chrome/DevQuickLoginBar.svelte';
@@ -13,7 +21,7 @@
   import { isDevQuickLoginEnabled } from '$lib/devQuickLogin';
   import { t } from '$lib/i18n';
   import { chrome, initChromeNav, closeMobileNav } from '$lib/chrome/chrome.svelte';
-  import { startConnectivityTracking } from '$lib/connectivity.svelte';
+  import { isAppOffline, startConnectivityTracking } from '$lib/connectivity.svelte';
 
   let { children }: { children: Snippet } = $props();
 
@@ -24,6 +32,47 @@
   let isAdmin = $state(false);
   let isMod = $state(false);
   let signedIn = $state(false);
+  let demoSession = $state(false);
+
+  /** demo@ account: badge while on the offline persona or whenever the server is unreachable. */
+  const demoOffline = $derived(
+    signedIn &&
+      userEmail.trim().toLowerCase() === DEMO_ACCOUNT_EMAIL &&
+      (demoSession || isAppOffline()),
+  );
+
+  let syncing = false;
+
+  async function runBackgroundSync(userId: string) {
+    if (syncing) return;
+    syncing = true;
+    try {
+      const res = await syncAll(userId);
+      if (res.synced > 0) toast.success(t('syncDone', { n: String(res.synced) }));
+      if (res.conflicts > 0) toast.warning(t('syncConflicts'));
+    } finally {
+      syncing = false;
+    }
+  }
+
+  $effect(() => {
+    const uid = authUserId;
+    void demoSession;
+    if (!signedIn || !uid || isAppOffline()) return;
+    void runBackgroundSync(uid);
+    const tick = () => {
+      if (!isAppOffline()) void runBackgroundSync(uid);
+    };
+    const timer = setInterval(tick, 30_000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') tick();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  });
 
   const showQuickLogin = isDevQuickLoginEnabled(env.PUBLIC_DEV_QUICK_LOGIN);
 
@@ -51,9 +100,11 @@
   }
 
   async function applyUser(user: User | null) {
+    if (user && !isDemoOfflineSession()) await reconcileDemoIdentity(user);
     signedIn = !!user;
     userEmail = user?.email ?? '';
     authUserId = user?.id ?? null;
+    demoSession = isDemoOfflineSession() && !!user;
     const role = user?.app_metadata?.role;
     isAdmin = role === 'admin';
     isMod = role === 'mod';
@@ -66,6 +117,10 @@
 
     const metaName = metaDisplayName(user);
     userDisplayName = metaName;
+    if (demoSession) {
+      userDisplayName = metaName || user.email?.split('@')[0] || '';
+      return;
+    }
     const uid = user.id;
     const { data: profile } = await supabase
       .from('profiles')
@@ -77,11 +132,18 @@
   }
 
   async function loadAuth() {
-    const { data } = await supabase.auth.getSession();
-    await applyUser(data.session?.user ?? null);
+    const user = await getLocalUser();
+    await applyUser(user);
+    if (isDemoOfflineSession()) {
+      void ensureBundledPublicTemplatesIfEmpty();
+    }
   }
 
   async function logout() {
+    // Let an in-flight solve finish saving, then flush dirty tasks while the JWT still exists.
+    await waitForWrites();
+    if (authUserId && !isAppOffline()) await syncAll(authUserId);
+    clearDemoOfflineSession();
     await supabase.auth.signOut({ scope: 'local' });
     location.href = '/app';
   }
@@ -111,7 +173,12 @@
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      void applyUser(session?.user ?? null);
+      if (session?.user) {
+        clearDemoOfflineSession();
+        void applyUser(session.user);
+        return;
+      }
+      void loadAuth();
     });
     return () => {
       stopConnectivity();
@@ -129,7 +196,14 @@
 </script>
 
 <div class={['flex h-dvh flex-col overflow-hidden bg-bg', showQuickLogin && 'pb-13']}>
-  <AppHeader {userEmail} {userDisplayName} {userRole} onLogout={logout} />
+  <AppHeader
+    {userEmail}
+    {userDisplayName}
+    {userRole}
+    {demoOffline}
+    onLogout={logout}
+    onDemoOnlineAuth={loadAuth}
+  />
   <div class="relative flex min-h-0 flex-1 overflow-hidden">
     <AppSidebar {isAdmin} {isMod} {signedIn} />
 

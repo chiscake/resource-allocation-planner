@@ -1,8 +1,19 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { Factor } from '@supabase/supabase-js';
-  import { Copy, KeyRound, Laptop, Mail, Monitor, Shield, Smartphone, User } from '@lucide/svelte';
+  import {
+    Copy,
+    KeyRound,
+    Laptop,
+    Mail,
+    Monitor,
+    Shield,
+    Smartphone,
+    Trash2,
+    User,
+  } from '@lucide/svelte';
   import { mfaErrorMessage } from '$lib/db/mfa-errors';
+  import { resetAllLocalAppData } from '$lib/db/reset-local';
   import { supabase } from '$lib/db/supabase';
   import { isTauri } from '$lib/platform';
   import ConnectionSettingsForm from '$lib/components/settings/ConnectionSettingsForm.svelte';
@@ -56,6 +67,8 @@
   let revokeTargetId = $state<string | null>(null);
   let revokeOneOpen = $state(false);
   let revokeOthersOpen = $state(false);
+  let localResetOpen = $state(false);
+  let localResetBusy = $state(false);
 
   const hasOtherSessions = $derived(
     sessions.some((s) => s.auth_session_id !== currentAuthSessionId),
@@ -327,6 +340,17 @@
     const ok = await copyToClipboard(enroll.secret);
     info = ok ? t('mfaSecretCopied') : '';
   }
+
+  async function confirmLocalReset() {
+    localResetBusy = true;
+    try {
+      await resetAllLocalAppData();
+      // Hard navigate so in-memory stores die; `/` restarts connection/onboarding.
+      location.href = '/';
+    } finally {
+      localResetBusy = false;
+    }
+  }
 </script>
 
 <section class="mx-auto max-w-2xl space-y-6">
@@ -345,6 +369,28 @@
         </div>
         <ConnectionSettingsForm />
       </Card>
+
+      <Card class="space-y-4">
+        <div>
+          <h2 class="text-base font-medium text-text">{t('settingsLocalDataTitle')}</h2>
+          <p class="mt-1 text-sm leading-relaxed text-text-muted">
+            {t('settingsLocalDataHint')}
+          </p>
+        </div>
+        <Button variant="danger" disabled={localResetBusy} onclick={() => (localResetOpen = true)}>
+          <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
+          {t('settingsLocalDataReset')}
+        </Button>
+      </Card>
+
+      <ConfirmModal
+        bind:open={localResetOpen}
+        title={t('settingsLocalDataConfirmTitle')}
+        body={t('settingsLocalDataConfirmBody')}
+        confirmLabel={t('settingsLocalDataConfirm')}
+        busy={localResetBusy}
+        onconfirm={confirmLocalReset}
+      />
     {/if}
 
     {#if !signedIn}

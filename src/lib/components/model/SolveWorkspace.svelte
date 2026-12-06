@@ -250,6 +250,9 @@
             {onSolve}
             {onSolveCloud}
           />
+          {#if session.cloudFellBackToLocal}
+            <p class="mt-2 text-sm text-text-muted">{t('solveCloudUnavailableLocal')}</p>
+          {/if}
         </div>
         {#if matrixFooter}
           {@render matrixFooter()}

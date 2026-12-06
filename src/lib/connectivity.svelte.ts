@@ -1,3 +1,4 @@
+import { isDemoOfflineSession } from '$lib/db/demo-session';
 import { getRuntimeConfig } from '$lib/runtime-config';
 import { isTauri } from '$lib/platform';
 import {
@@ -31,6 +32,8 @@ export const connectivity = $state({
 
 /** True when the app should treat the backend as unavailable. */
 export function isAppOffline(): boolean {
+  // Offline demo Auth has no JWT — force local data paths even if the network is up.
+  if (isDemoOfflineSession()) return true;
   if (!connectivity.browserOnline) return true;
   if (connectivity.apiReachable === false) return true;
   return false;

@@ -9,6 +9,8 @@
   import { uploadGuestIfAny } from '$lib/db/upload-guest';
   import { authErrorMessage } from '$lib/db/auth-errors';
   import { mfaErrorMessage } from '$lib/db/mfa-errors';
+  import { clearDemoOfflineSession, tryStartDemoOfflineAuth } from '$lib/db/demo-session';
+  import { ensureBundledPublicTemplatesIfEmpty } from '$lib/db/offline-templates';
   import { isTauri } from '$lib/platform';
   import Button from '$lib/components/ui/Button.svelte';
   import Input from '$lib/components/ui/Input.svelte';
@@ -42,10 +44,16 @@
   }
 
   async function finishSignedIn(userId: string) {
+    clearDemoOfflineSession();
     const uploaded = await uploadGuestIfAny(userId);
     if (!uploaded.ok) {
       toast.error(uploaded.error);
     }
+    void goto('/app');
+  }
+
+  async function finishDemoOffline() {
+    await ensureBundledPublicTemplatesIfEmpty();
     void goto('/app');
   }
 
@@ -73,6 +81,11 @@
       password,
     });
     if (err || !data.user) {
+      const offlineUser = tryStartDemoOfflineAuth(email, password);
+      if (offlineUser) {
+        await finishDemoOffline();
+        return;
+      }
       error = authErrorMessage(err?.message, 'loginFailed');
       return;
     }

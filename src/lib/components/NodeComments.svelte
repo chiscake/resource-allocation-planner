@@ -1,5 +1,7 @@
 <script lang="ts">
   import { supabase } from '$lib/db/supabase';
+  import { isAppOffline } from '$lib/connectivity.svelte';
+  import { isLikelyNetworkFailure, networkFailureMessage } from '$lib/online';
   import { t } from '$lib/i18n';
   import Button from '$lib/components/ui/Button.svelte';
 
@@ -44,8 +46,11 @@
   let draft = $state('');
   let busy = $state(false);
   let error = $state('');
+  let offlineHint = $state(false);
   let userId = $state<string | null>(null);
   let seeded = $state(false);
+
+  const composeBlocked = $derived(readOnly || offlineHint || isAppOffline());
 
   function mapPublic(rows: PublicCommentRow[]): CommentRow[] {
     return rows.map((r) => ({
@@ -60,28 +65,60 @@
     }));
   }
 
+  function markOfflineUnavailable() {
+    offlineHint = true;
+    error = '';
+    comments = [];
+  }
+
   async function loadFromShareToken() {
-    const { data: auth } = await supabase.auth.getUser();
-    userId = auth.user?.id ?? null;
-    const { data, error: qErr } = await supabase.rpc('get_shared_node', {
-      p_token: shareToken,
-    });
-    if (qErr || !data?.length) {
-      error = qErr?.message ?? t('shareUnavailable');
+    if (isAppOffline()) {
+      markOfflineUnavailable();
       return;
     }
-    const row = data[0] as { comments?: PublicCommentRow[] | null };
-    comments = mapPublic(Array.isArray(row.comments) ? row.comments : []);
+    try {
+      const { data: auth } = await supabase.auth.getUser();
+      userId = auth.user?.id ?? null;
+      const { data, error: qErr } = await supabase.rpc('get_shared_node', {
+        p_token: shareToken,
+      });
+      if (qErr || !data?.length) {
+        if (isLikelyNetworkFailure(qErr)) {
+          markOfflineUnavailable();
+          return;
+        }
+        error = qErr?.message ?? t('shareUnavailable');
+        return;
+      }
+      offlineHint = false;
+      const row = data[0] as { comments?: PublicCommentRow[] | null };
+      comments = mapPublic(Array.isArray(row.comments) ? row.comments : []);
+    } catch (e) {
+      if (isLikelyNetworkFailure(e)) {
+        markOfflineUnavailable();
+        return;
+      }
+      error = networkFailureMessage(e, t('commentsOfflineHint'));
+    }
   }
 
   async function load() {
     error = '';
+    offlineHint = false;
     if (shareToken) {
       if (!seeded && initialComments != null) {
         comments = mapPublic(initialComments);
         seeded = true;
-        const { data: auth } = await supabase.auth.getUser();
-        userId = auth.user?.id ?? null;
+        if (isAppOffline()) {
+          offlineHint = true;
+          return;
+        }
+        try {
+          const { data: auth } = await supabase.auth.getUser();
+          userId = auth.user?.id ?? null;
+        } catch {
+          userId = null;
+        }
         return;
       }
       await loadFromShareToken();
@@ -96,35 +133,53 @@
       comments = [];
       return;
     }
-    const { data: auth } = await supabase.auth.getUser();
-    userId = auth.user?.id ?? null;
-    const { data, error: qErr } = await supabase
-      .from('node_comments')
-      .select('id, body, author_id, created_at, updated_at')
-      .eq('node_id', nodeId)
-      .order('created_at', { ascending: true });
-    if (qErr) {
-      error = qErr.message;
-      comments = [];
+    if (isAppOffline()) {
+      markOfflineUnavailable();
       return;
     }
-    const rows = (data ?? []) as Omit<CommentRow, 'author_name'>[];
-    const authorIds = [...new Set(rows.map((r) => r.author_id))];
-    const nameById = new Map<string, string>();
-    if (authorIds.length) {
-      const { data: profiles } = await supabase
-        .from('profiles')
-        .select('id, display_name')
-        .in('id', authorIds);
-      for (const p of profiles ?? []) {
-        const name = typeof p.display_name === 'string' ? p.display_name.trim() : '';
-        nameById.set(p.id, name || t('commentsAuthorFallback'));
+    try {
+      const { data: auth } = await supabase.auth.getUser();
+      userId = auth.user?.id ?? null;
+      const { data, error: qErr } = await supabase
+        .from('node_comments')
+        .select('id, body, author_id, created_at, updated_at')
+        .eq('node_id', nodeId)
+        .order('created_at', { ascending: true });
+      if (qErr) {
+        if (isLikelyNetworkFailure(qErr)) {
+          markOfflineUnavailable();
+          return;
+        }
+        error = qErr.message;
+        comments = [];
+        return;
       }
+      offlineHint = false;
+      const rows = (data ?? []) as Omit<CommentRow, 'author_name'>[];
+      const authorIds = [...new Set(rows.map((r) => r.author_id))];
+      const nameById = new Map<string, string>();
+      if (authorIds.length) {
+        const { data: profiles } = await supabase
+          .from('profiles')
+          .select('id, display_name')
+          .in('id', authorIds);
+        for (const p of profiles ?? []) {
+          const name = typeof p.display_name === 'string' ? p.display_name.trim() : '';
+          nameById.set(p.id, name || t('commentsAuthorFallback'));
+        }
+      }
+      comments = rows.map((r) => ({
+        ...r,
+        author_name: nameById.get(r.author_id) ?? t('commentsAuthorFallback'),
+      }));
+    } catch (e) {
+      if (isLikelyNetworkFailure(e)) {
+        markOfflineUnavailable();
+        return;
+      }
+      error = networkFailureMessage(e, t('commentsOfflineHint'));
+      comments = [];
     }
-    comments = rows.map((r) => ({
-      ...r,
-      author_name: nameById.get(r.author_id) ?? t('commentsAuthorFallback'),
-    }));
   }
 
   $effect(() => {
@@ -135,18 +190,26 @@
   });
 
   async function submit() {
-    if (readOnly) return;
+    if (composeBlocked) return;
     const body = draft.trim();
     if (!body || busy) return;
     busy = true;
     error = '';
     try {
+      if (isAppOffline()) {
+        markOfflineUnavailable();
+        return;
+      }
       if (shareToken) {
         const { error: rpcErr } = await supabase.rpc('add_comment_by_share_token', {
           p_token: shareToken,
           p_body: body,
         });
         if (rpcErr) {
+          if (isLikelyNetworkFailure(rpcErr)) {
+            markOfflineUnavailable();
+            return;
+          }
           error = rpcErr.message.includes('not authenticated') ? t('noSession') : rpcErr.message;
           return;
         }
@@ -167,18 +230,28 @@
         body,
       });
       if (insErr) {
+        if (isLikelyNetworkFailure(insErr)) {
+          markOfflineUnavailable();
+          return;
+        }
         error = insErr.message;
         return;
       }
       draft = '';
       await load();
+    } catch (e) {
+      if (isLikelyNetworkFailure(e)) {
+        markOfflineUnavailable();
+        return;
+      }
+      error = networkFailureMessage(e, t('commentsOfflineHint'));
     } finally {
       busy = false;
     }
   }
 
   async function remove(id: string) {
-    if (readOnly) return;
+    if (readOnly || offlineHint || isAppOffline()) return;
     busy = true;
     error = '';
     try {
@@ -188,6 +261,10 @@
           p_comment_id: id,
         });
         if (rpcErr) {
+          if (isLikelyNetworkFailure(rpcErr)) {
+            markOfflineUnavailable();
+            return;
+          }
           error = rpcErr.message;
           return;
         }
@@ -196,17 +273,28 @@
       }
       const { error: delErr } = await supabase.from('node_comments').delete().eq('id', id);
       if (delErr) {
+        if (isLikelyNetworkFailure(delErr)) {
+          markOfflineUnavailable();
+          return;
+        }
         error = delErr.message;
         return;
       }
       await load();
+    } catch (e) {
+      if (isLikelyNetworkFailure(e)) {
+        markOfflineUnavailable();
+        return;
+      }
+      error = networkFailureMessage(e, t('commentsOfflineHint'));
     } finally {
       busy = false;
     }
   }
 
   async function removeAll() {
-    if (readOnly || !isNodeOwner || busy || comments.length === 0 || !nodeId || shareToken) return;
+    if (readOnly || offlineHint || isAppOffline()) return;
+    if (!isNodeOwner || busy || comments.length === 0 || !nodeId || shareToken) return;
     busy = true;
     error = '';
     try {
@@ -214,17 +302,27 @@
         p_node_id: nodeId,
       });
       if (delErr) {
+        if (isLikelyNetworkFailure(delErr)) {
+          markOfflineUnavailable();
+          return;
+        }
         error = delErr.message;
         return;
       }
       await load();
+    } catch (e) {
+      if (isLikelyNetworkFailure(e)) {
+        markOfflineUnavailable();
+        return;
+      }
+      error = networkFailureMessage(e, t('commentsOfflineHint'));
     } finally {
       busy = false;
     }
   }
 
   function canDelete(authorId: string): boolean {
-    if (readOnly) return false;
+    if (readOnly || offlineHint || isAppOffline()) return false;
     return userId === authorId || (!shareToken && isNodeOwner);
   }
 
@@ -242,7 +340,7 @@
 <section class="flex flex-col gap-3 {className}">
   <div class="flex flex-wrap items-center justify-between gap-2">
     <h3 class="text-sm font-medium text-text">{t('comments')}</h3>
-    {#if !readOnly && !shareToken && isNodeOwner && comments.length > 0}
+    {#if !composeBlocked && !shareToken && isNodeOwner && comments.length > 0}
       <Button
         variant="ghost"
         class="px-2! py-0.5! text-xs text-danger-text"
@@ -256,9 +354,9 @@
 
   {#if error}
     <p class="text-sm text-danger-text">{error}</p>
-  {/if}
-
-  {#if comments.length === 0}
+  {:else if offlineHint || isAppOffline()}
+    <p class="text-sm text-text-muted">{t('commentsOfflineHint')}</p>
+  {:else if comments.length === 0}
     <p class="text-sm text-text-muted">{t('commentsEmpty')}</p>
   {:else}
     <ul class="flex flex-col gap-3">
@@ -288,12 +386,12 @@
     </ul>
   {/if}
 
-  {#if readOnly && shareToken}
+  {#if readOnly && shareToken && !offlineHint && !isAppOffline()}
     <p class="text-sm text-text-muted">
       <a class="text-brand underline-offset-2 hover:underline" href="/login">{t('login')}</a>
       — {t('commentsLoginHint')}
     </p>
-  {:else if !readOnly}
+  {:else if !composeBlocked}
     <div class="flex flex-col gap-2">
       <textarea
         bind:value={draft}

@@ -13,6 +13,8 @@
   } from '$lib/online';
   import { isAppOffline } from '$lib/connectivity.svelte';
   import { findCachedTemplateRow } from '$lib/db/offline-templates';
+  import { trackWrite } from '$lib/db/inflight-writes';
+  import { getCachedTask, putCachedTask, type CachedSolveNode } from '$lib/db/offline-tasks';
   import {
     blankTaskDraft,
     clearTaskDraft,
@@ -193,7 +195,11 @@
     }
   }
 
-  async function doSolve(cloud = false) {
+  function doSolve(cloud = false): Promise<void> {
+    return trackWrite(doSolveInner(cloud));
+  }
+
+  async function doSolveInner(cloud = false) {
     let createdId: string | null = null;
     const cycle = await session.runSolveCycle(cloudTransport, {
       cloud,
@@ -239,38 +245,84 @@
     });
     if (!cycle || !createdId) return;
 
-    if (cycle.mutationsResponse?.status === 'done') {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (user && cycle.model) {
-        const baseRow = {
-          owner_id: user.id,
+    if (cycle.mutationsResponse?.status === 'done' && cycle.model) {
+      const user = await getLocalUser();
+      if (user) {
+        const stamp = new Date().toISOString();
+        const kid = (
+          fields: Pick<CachedSolveNode, 'kind' | 'title' | 'model' | 'mutation' | 'result'> & {
+            solver_meta: CachedSolveNode['solver_meta'];
+          },
+        ): CachedSolveNode => ({
+          id: crypto.randomUUID(),
           parent_id: createdId,
-          kind: KIND_WHAT_IF_BASE,
-          title: t('whatIf'),
-          model: cycle.model,
-          mutation: null,
-          result: cycle.result ?? null,
-          solver_meta: cycle.response.solver_meta ?? null,
-          what_if_generation: 1,
-        };
-        const rows = cycle.mutationsResponse.items.map((item) => ({
+          org_id: null,
+          org_visibility: null,
+          is_favorite: false,
           owner_id: user.id,
-          parent_id: createdId,
-          kind: KIND_SENSITIVITY,
-          title: item.mutation.label ?? item.mutation.kind,
-          model: item.model,
-          mutation: item.mutation,
-          result: item.response.result ?? null,
-          solver_meta: item.response.solver_meta,
+          deleted_at: null,
+          active_what_if_generation: null,
           what_if_generation: 1,
-        }));
-        await supabase.from('solve_nodes').insert([baseRow, ...rows]);
-        await supabase
-          .from('solve_nodes')
-          .update({ active_what_if_generation: 1 })
-          .eq('id', createdId);
+          updated_at: stamp,
+          created_at: null,
+          ...fields,
+        });
+        const kids: CachedSolveNode[] = [
+          kid({
+            kind: KIND_WHAT_IF_BASE,
+            title: t('whatIf'),
+            model: cycle.model,
+            mutation: null,
+            result: cycle.result ?? null,
+            solver_meta: cycle.response.solver_meta ?? null,
+          }),
+          ...cycle.mutationsResponse.items.map((item) =>
+            kid({
+              kind: KIND_SENSITIVITY,
+              title: item.mutation.label ?? item.mutation.kind,
+              model: item.model,
+              mutation: item.mutation,
+              result: item.response.result ?? null,
+              solver_meta: item.response.solver_meta,
+            }),
+          ),
+        ];
+        let saved = false;
+        if (!isAppOffline()) {
+          try {
+            const rows = kids.map(
+              ({ created_at: _c, active_what_if_generation: _a, updated_at: _u, ...r }) => r,
+            );
+            const { error: insErr } = await withTimeout(
+              supabase.from('solve_nodes').insert(rows),
+              DEFAULT_NETWORK_TIMEOUT_MS,
+            );
+            if (!insErr) {
+              const { error: upErr } = await withTimeout(
+                supabase
+                  .from('solve_nodes')
+                  .update({ active_what_if_generation: 1 })
+                  .eq('id', createdId),
+                DEFAULT_NETWORK_TIMEOUT_MS,
+              );
+              saved = !upErr;
+            }
+          } catch {
+            saved = false;
+          }
+        }
+        if (!saved) {
+          // Root may be local-only (offline create): keep the pack in the dirty cache for sync.
+          const rec = await getCachedTask(createdId);
+          if (rec) {
+            await putCachedTask({
+              ...rec,
+              root: { ...rec.root, active_what_if_generation: 1 },
+              children: kids,
+              dirty: true,
+            });
+          }
+        }
       }
     }
 

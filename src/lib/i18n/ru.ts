@@ -21,6 +21,15 @@ const ru = {
   onboardingContinueGuest: 'Продолжить без регистрации',
   login: 'Войти',
   logout: 'Выйти',
+  demoOfflineBadge: 'Офлайн-демо',
+  demoOfflineBadgeTitle:
+    'Вход без сети. Нажмите, чтобы войти через сервер — локальные данные сохранятся.',
+  demoOfflineRetryBusy: 'Подключение…',
+  demoOfflineRetryOk: 'Обычный вход выполнен. Локальные данные на устройстве сохранены.',
+  demoOfflineReconnected: 'Связь с сервером восстановлена.',
+  syncDone: 'Синхронизировано задач: {n}.',
+  syncConflicts: 'Часть задач изменена на сервере. Откройте их и выберите, какую версию оставить.',
+  demoOfflineRetryFailed: 'Сервер недоступен или вход не удался. Остаётесь в офлайн-демо.',
   settings: 'Настройки',
   settingsHint: 'Информация, предпочтения и безопасность аккаунта.',
   settingsSignInRequired: 'Войдите, чтобы открыть настройки.',
@@ -48,6 +57,14 @@ const ru = {
   connectionOpenLink: 'Настройки сервера',
   connectionSettingsTitle: 'Сервер',
   connectionSettingsHint: 'Адрес Supabase и публичный ключ для этого устройства.',
+  settingsLocalDataTitle: 'Данные на устройстве',
+  settingsLocalDataHint:
+    'Удаляет локальный кэш, черновики и настройки интерфейса. Адрес сервера не меняется. После сброса снова откроется знакомство с приложением.',
+  settingsLocalDataReset: 'Сбросить локальные данные',
+  settingsLocalDataConfirmTitle: 'Сбросить данные на устройстве?',
+  settingsLocalDataConfirmBody:
+    'Будут удалены локальные задачи, шаблоны, сравнения, гостевая задача и другие данные на этом устройстве. Сессия завершится. Данные на сервере не затронуты.',
+  settingsLocalDataConfirm: 'Сбросить',
   statusBadgeOk: 'Соединение активно',
   statusBadgePartial: 'Частичная недоступность',
   statusBadgeDown: 'Нет соединения',
@@ -808,6 +825,9 @@ const ru = {
   solveCloudAria: 'Рассчитать в облаке',
   solveCloudHint:
     'Облако — для крупных задач. Пошаговый разбор доступен только при локальном расчёте.',
+  /** After cloud button when Edge/API unreachable — ran locally instead. */
+  solveCloudUnavailableLocal:
+    'Сервер облачного расчёта недоступен. Расчёт выполнен на этом устройстве (библиотека).',
   grantAccess: 'Открыть доступ',
   grantPlaceholder: 'Email или код пользователя',
   grantHint: 'Укажите email или код пользователя.',
@@ -844,6 +864,7 @@ const ru = {
   sectionNavMutations: 'Мутации',
   comments: 'Комментарии',
   commentsEmpty: 'Пока нет комментариев',
+  commentsOfflineHint: 'Комментарии недоступны без связи с сервером.',
   commentsPlaceholder: 'Написать комментарий…',
   commentsAdd: 'Добавить',
   commentsDelete: 'Удалить',

@@ -85,7 +85,7 @@ Single backlog of work **not** required for current shipped scope. Prefer editin
 - [ ] `source_id` on templates (explicitly rejected for current scope)
 - [ ] `batch_id` for grouped what-if / runs
 - [ ] Fork / unshare: copy **all** what-if generations + base snapshots (today: latest live gen only)
-- [ ] Offline **sync queue** / auto-push on `online` for dirty cached tasks (today: IndexedDB cache + manual Retry; see `offline-tasks.ts`)
+- [ ] Offline sync coverage beyond tasks, templates and comparisons: fork/share/org writes, offline deletes, per-field merge (today: `syncDirtyTasks` auto-push for owned task trees + conflict dialog on open; see `sync-task.ts` / ACCESS footnote 14)
 - [ ] Share **sensitivity-child** nodes (today: root + children fork as decided; no child-only share productization)
 - [ ] `jsonb` payloads on `audit_events` (today: typed columns only)
 - [ ] Full write-ACL beyond hide / soft-delete rules already fixed
@@ -102,6 +102,11 @@ Single backlog of work **not** required for current shipped scope. Prefer editin
 
 - [ ] Lift AGENTS “no bump / no backward-compat” rule when user asks
 - [ ] Dual readers / compat migrations for old `model` shapes
+
+### Demo / offline (draft — pending human verify)
+
+- [x] **Demo mode** — Tauri offline Auth for `demo@example.com` + bundled public templates + AppHeader offline-demo badge/retry; seed + DevQuickLogin; ACCESS Demo column filled. Verified by developer.
+- [ ] **Offline compare / graph** for all signed-in users (IDB views + local saved comparisons; lineage from cached trees). ACCESS footnote 11. Do not tick until verified.
 
 ### Product / UX polish
 

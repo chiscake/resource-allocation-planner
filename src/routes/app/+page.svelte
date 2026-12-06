@@ -18,7 +18,11 @@
   import TaskPreviewCard from '$lib/components/TaskPreviewCard.svelte';
   import TemplatePreviewCard from '$lib/components/TemplatePreviewCard.svelte';
   import { createEmptySolveNodeAndOpen } from '$lib/db/create-solve-node';
-  import { listCachedTasks } from '$lib/db/offline-tasks';
+  import {
+    deleteCachedTask,
+    listCachedTasks,
+    mergeCloudTasksWithDirtyLocal,
+  } from '$lib/db/offline-tasks';
   import { getLocalUser } from '$lib/db/local-session';
   import { isAppOffline, refreshConnectivityProbe } from '$lib/connectivity.svelte';
   import {
@@ -39,6 +43,7 @@
     org_visibility: string | null;
     model: Model | null;
     dirty?: boolean;
+    localOnly?: boolean;
   };
 
   type TemplatePreview = {
@@ -153,8 +158,8 @@
     recentTemplates = mixed.sort((a, b) => b.freshness - a.freshness).slice(0, HOME_CARD_LIMIT * 2);
   }
 
-  async function loadRecentFromCache() {
-    const cached = await listCachedTasks();
+  async function loadRecentFromCache(ownerId?: string) {
+    const cached = await listCachedTasks(ownerId);
     if (!cached.length) return;
     recent = cached.map((c) => ({
       id: c.id,
@@ -166,20 +171,21 @@
       org_visibility: c.org_visibility,
       model: c.model,
       dirty: c.dirty,
+      localOnly: c.dirty,
     }));
     recentFromCache = true;
   }
 
   async function loadCloudLists() {
     listsMsg = '';
-    await loadRecentFromCache();
     listsRefreshing = true;
     try {
       if (isOnline()) {
         await refreshConnectivityProbe();
       }
       if (isAppOffline()) {
-        await loadRecentFromCache();
+        const user = await getLocalUser();
+        await loadRecentFromCache(user?.id);
         recentTemplates = [];
         listsMsg = t('tasksOfflineCachedHint');
         return;
@@ -203,7 +209,7 @@
         DEFAULT_NETWORK_TIMEOUT_MS,
       );
       if (error && isLikelyNetworkFailure(error)) {
-        await loadRecentFromCache();
+        await loadRecentFromCache(user.id);
         recentTemplates = [];
         listsMsg = t('tasksOfflineCachedHint');
         return;
@@ -213,14 +219,15 @@
         return;
       }
       const cloud = (data ?? []) as Row[];
-      const dirtyMap = new Map((await listCachedTasks()).map((c) => [c.id, c.dirty]));
-      recent = cloud.map((r) => ({ ...r, dirty: dirtyMap.get(r.id) ?? false }));
+      const cached = await listCachedTasks(user.id);
+      recent = mergeCloudTasksWithDirtyLocal(cloud, cached).slice(0, 40);
       recentFromCache = false;
       listsMsg = '';
       await loadRecentTemplates(user.id);
     } catch (e) {
       if (isLikelyNetworkFailure(e)) {
-        await loadRecentFromCache();
+        const user = await getLocalUser();
+        await loadRecentFromCache(user?.id);
         recentTemplates = [];
         listsMsg = t('tasksOfflineCachedHint');
       }
@@ -264,6 +271,12 @@
   async function deleteCard() {
     if (!pendingDelete) return;
     const row = pendingDelete;
+    if (row.localOnly) {
+      await deleteCachedTask(row.id);
+      removeFromRecent(row.id);
+      pendingDelete = null;
+      return;
+    }
     await optimisticDeleteWithUndo({
       item: row,
       removeOptimistic: () => removeFromRecent(row.id),
@@ -278,30 +291,34 @@
     pendingDelete = null;
   }
 
+  async function refreshSignedIn() {
+    const user = await getLocalUser();
+    signedIn = !!user;
+    authReady = true;
+    if (signedIn) {
+      refreshPendingGuest();
+      await loadCloudLists();
+    } else {
+      pendingGuestUpload = false;
+      recent = [];
+      recentTemplates = [];
+    }
+  }
+
   onMount(() => {
-    void (async () => {
-      const { data } = await supabase.auth.getSession();
-      signedIn = !!data.session?.user;
-      authReady = true;
-      if (signedIn) {
-        refreshPendingGuest();
-        await loadCloudLists();
-      }
-    })();
+    void refreshSignedIn();
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      signedIn = !!session?.user;
-      authReady = true;
-      if (signedIn) {
+      if (session?.user) {
+        signedIn = true;
+        authReady = true;
         refreshPendingGuest();
         void loadCloudLists();
-      } else {
-        pendingGuestUpload = false;
-        recent = [];
-        recentTemplates = [];
+        return;
       }
+      void refreshSignedIn();
     });
     return () => subscription.unsubscribe();
   });
@@ -390,7 +407,9 @@
           model={r.model}
           favorite={r.is_favorite}
           unsynced={Boolean(r.dirty)}
-          onDelete={recentFromCache || isAppOffline() ? undefined : () => requestDelete(r)}
+          onDelete={(recentFromCache || isAppOffline()) && !r.localOnly
+            ? undefined
+            : () => requestDelete(r)}
         />
       {/snippet}
     </ScenarioCardGrid>
