@@ -1,12 +1,10 @@
 <script lang="ts">
-  import { Menu, Bell, LogOut, LogIn, Settings, Wifi, WifiOff, WifiHigh } from '@lucide/svelte';
+  import { Menu, Bell, LogOut, LogIn, Settings } from '@lucide/svelte';
   import { page } from '$app/state';
   import { t } from '$lib/i18n';
   import Badge from '$lib/components/ui/Badge.svelte';
   import AppIcon from '$lib/components/ui/AppIcon.svelte';
   import { chrome, toggleNav, openNotifications } from '$lib/chrome/chrome.svelte';
-  import { connectivity, statusAggregate, siteStatusLabelKey } from '$lib/connectivity.svelte';
-  import { isTauri } from '$lib/platform';
 
   let {
     userEmail = '',
@@ -19,8 +17,6 @@
     userRole?: 'admin' | 'mod' | 'user' | null;
     onLogout?: () => void;
   } = $props();
-
-  let statusOpen = $state(false);
 
   const unreadLabel = $derived(
     chrome.unread > 99 ? '99+' : chrome.unread > 0 ? String(chrome.unread) : '',
@@ -51,35 +47,7 @@
     }
     return null;
   });
-
-  const aggregate = $derived(statusAggregate());
-
-  const badgeLabel = $derived(
-    aggregate === 'ok'
-      ? t('statusBadgeOk')
-      : aggregate === 'partial'
-        ? t('statusBadgePartial')
-        : aggregate === 'down'
-          ? t('statusBadgeDown')
-          : t('statusUnknown'),
-  );
-
-  function lineState(v: boolean | null): string {
-    if (v === null) return t('statusUnknown');
-    return v ? t('statusUp') : t('statusDown');
-  }
-
-  function toggleStatus(e: MouseEvent) {
-    e.stopPropagation();
-    statusOpen = !statusOpen;
-  }
-
-  function onDocClick() {
-    statusOpen = false;
-  }
 </script>
-
-<svelte:document onclick={onDocClick} />
 
 <header
   class="relative z-40 flex h-14 shrink-0 items-center gap-3 border-b border-border bg-bg"
@@ -116,72 +84,6 @@
   {/if}
 
   <div class="ml-auto flex items-center gap-1">
-    <div class="relative">
-      <button
-        type="button"
-        class="inline-flex items-center gap-1 rounded-md px-2 text-xs font-medium hover:bg-surface
-          {aggregate === 'ok'
-          ? 'text-text-muted'
-          : aggregate === 'partial'
-            ? 'text-warning-text'
-            : aggregate === 'down'
-              ? 'text-danger-text'
-              : 'text-text-muted'}"
-        style="height: var(--chrome-control-size)"
-        title={t('statusBadgeTitle')}
-        aria-label={t('statusBadgeTitle')}
-        aria-expanded={statusOpen}
-        aria-haspopup="dialog"
-        onclick={toggleStatus}
-      >
-        {#if aggregate === 'ok'}
-          <Wifi size={16} strokeWidth={1.75} aria-hidden="true" />
-        {:else if aggregate === 'partial'}
-          <WifiHigh size={16} strokeWidth={1.75} aria-hidden="true" />
-        {:else}
-          <WifiOff size={16} strokeWidth={1.75} aria-hidden="true" />
-        {/if}
-        <span class="hidden sm:inline">{badgeLabel}</span>
-      </button>
-      {#if statusOpen}
-        <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
-        <div
-          class="absolute top-full right-0 z-50 mt-1 w-64 rounded-[8px] border border-border bg-bg p-3 shadow-sm"
-          role="dialog"
-          tabindex="-1"
-          aria-label={t('statusBadgeTitle')}
-          onclick={(e) => e.stopPropagation()}
-        >
-          <ul class="flex flex-col gap-2 text-sm text-text">
-            <li class="flex items-center justify-between gap-2">
-              <span class="text-text-muted">{t('statusLineApi')}</span>
-              <span>{lineState(connectivity.apiReachable)}</span>
-            </li>
-            <li class="flex items-center justify-between gap-2">
-              <span class="text-text-muted">{t('statusLineEdge')}</span>
-              <span>{lineState(connectivity.edgeReachable)}</span>
-            </li>
-            {#if !isTauri()}
-              <li class="flex items-center justify-between gap-2">
-                <span class="text-text-muted">{t(siteStatusLabelKey())}</span>
-                <span>{lineState(connectivity.siteReachable)}</span>
-              </li>
-            {/if}
-          </ul>
-          {#if isTauri()}
-            <a
-              href="/connection"
-              class="mt-3 block text-sm font-medium text-brand hover:underline"
-              onclick={() => {
-                statusOpen = false;
-              }}
-            >
-              {t('connectionOpenLink')}
-            </a>
-          {/if}
-        </div>
-      {/if}
-    </div>
     <button
       id="chrome-notifications-trigger"
       type="button"

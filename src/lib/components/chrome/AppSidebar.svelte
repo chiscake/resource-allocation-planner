@@ -19,6 +19,13 @@
   import { t, type RuKey } from '$lib/i18n';
   import { chrome, closeMobileNav } from '$lib/chrome/chrome.svelte';
   import { isOrgsUiEnabled } from '$lib/features';
+  import {
+    connectivity,
+    statusAggregate,
+    siteStatusLabelKey,
+    type StatusAggregate,
+  } from '$lib/connectivity.svelte';
+  import { isTauri } from '$lib/platform';
 
   let {
     isAdmin = false,
@@ -117,27 +124,73 @@
   function onNavClick() {
     closeMobileNav();
   }
+
+  let statusOpen = $state(false);
+
+  const aggregate = $derived(statusAggregate());
+
+  const badgeLabel = $derived(
+    aggregate === 'ok'
+      ? t('statusBadgeOk')
+      : aggregate === 'partial'
+        ? t('statusBadgePartial')
+        : aggregate === 'down'
+          ? t('statusBadgeDown')
+          : t('statusUnknown'),
+  );
+
+  function aggregateDotClass(a: StatusAggregate): string {
+    if (a === 'ok') return 'bg-success-text';
+    if (a === 'partial') return 'bg-warning-text';
+    if (a === 'down') return 'bg-danger-text';
+    return 'bg-text-faint';
+  }
+
+  function probeDotClass(v: boolean | null): string {
+    if (v === true) return 'bg-success-text';
+    if (v === false) return 'bg-danger-text';
+    return 'bg-text-faint';
+  }
+
+  function probeStateLabel(v: boolean | null): string {
+    if (v === null) return t('statusUnknown');
+    return v ? t('statusUp') : t('statusDown');
+  }
+
+  function toggleStatus(e: MouseEvent) {
+    e.stopPropagation();
+    statusOpen = !statusOpen;
+  }
+
+  function onDocClick() {
+    statusOpen = false;
+  }
 </script>
+
+<svelte:document onclick={onDocClick} />
 
 <aside
   id="app-sidebar"
   class={[
-    'z-30 flex flex-col overflow-hidden border-border bg-bg',
+    'z-30 flex flex-col border-border bg-bg',
     /* Mobile: top sheet under header — parent overflow + header z keep close slide from painting into header */
-    'max-md:absolute max-md:inset-x-0 max-md:top-0 max-md:border-b',
+    'max-md:absolute max-md:inset-x-0 max-md:top-0 max-md:overflow-hidden max-md:border-b',
     'max-md:transition-[transform,opacity] max-md:duration-200 max-md:ease-[cubic-bezier(0.4,0,0.2,1)]',
     chrome.mobileNavOpen
       ? 'max-md:pointer-events-auto max-md:translate-y-0 max-md:opacity-100'
       : 'max-md:pointer-events-none max-md:-translate-y-full max-md:opacity-0',
-    /* Desktop: left column — overflow clips labels while width animates */
-    'md:relative md:h-full md:shrink-0 md:border-r md:translate-y-0 md:opacity-100 md:pointer-events-auto md:transition-[width] md:duration-200 md:ease-[cubic-bezier(0.4,0,0.2,1)]',
+    /* Desktop: left column; nav clips labels while width animates; footer popover may paint outside */
+    'md:relative md:h-full md:shrink-0 md:overflow-visible md:border-r md:translate-y-0 md:opacity-100 md:pointer-events-auto md:transition-[width] md:duration-200 md:ease-[cubic-bezier(0.4,0,0.2,1)]',
     chrome.navCollapsed
       ? 'md:w-[calc(var(--chrome-pad-x)*2+var(--chrome-control-size))]'
       : 'md:w-56',
   ]}
   aria-label={t('toggleNav')}
 >
-  <nav class="flex flex-1 flex-col gap-0.5 py-2" style="padding-inline: var(--chrome-pad-x)">
+  <nav
+    class="flex min-h-0 flex-1 flex-col gap-0.5 overflow-x-hidden overflow-y-auto py-2"
+    style="padding-inline: var(--chrome-pad-x)"
+  >
     {#each primary as item (item.href)}
       {@const Icon = item.icon}
       {@const active = isActive(item.href)}
@@ -182,7 +235,7 @@
           {t('navAfterLogin')}
         </p>
         {#if chrome.navCollapsed}
-          <div class="mx-auto hidden h-px w-6 bg-border md:block my-1.75" aria-hidden="true"></div>
+          <div class="mx-auto my-1.75 hidden h-px w-6 bg-border md:block" aria-hidden="true"></div>
         {/if}
       </div>
       {#each locked as item (item.href)}
@@ -226,4 +279,97 @@
       {/each}
     {/if}
   </nav>
+
+  <div
+    class="relative shrink-0 border-t border-border py-2"
+    style="padding-inline: var(--chrome-pad-x)"
+  >
+    <button
+      type="button"
+      class={[
+        'flex w-full items-center rounded-md text-sm font-medium text-text transition-colors duration-200 hover:bg-surface',
+        'max-md:gap-1',
+        chrome.navCollapsed ? 'md:justify-center md:gap-0' : 'md:gap-1',
+      ]}
+      title={badgeLabel}
+      aria-label={t('statusBadgeTitle')}
+      aria-expanded={statusOpen}
+      aria-haspopup="dialog"
+      onclick={toggleStatus}
+    >
+      <span
+        class="inline-flex shrink-0 items-center justify-center"
+        style="width: var(--chrome-control-size); height: var(--chrome-control-size)"
+      >
+        <span class="size-2.5 rounded-full {aggregateDotClass(aggregate)}" aria-hidden="true"
+        ></span>
+      </span>
+      <span
+        class={['truncate pr-2', 'max-md:inline', chrome.navCollapsed ? 'md:hidden' : 'md:inline']}
+      >
+        {badgeLabel}
+      </span>
+    </button>
+
+    {#if statusOpen}
+      <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+      <div
+        class={[
+          'absolute z-50 rounded-[8px] border border-border bg-bg p-3 shadow-sm',
+          'bottom-full mb-1',
+          chrome.navCollapsed
+            ? 'left-1/2 w-56 -translate-x-1/2 md:left-full md:bottom-0 md:mb-0 md:ml-1 md:translate-x-0'
+            : 'inset-x-2',
+        ]}
+        role="dialog"
+        tabindex="-1"
+        aria-label={t('statusBadgeTitle')}
+        onclick={(e) => e.stopPropagation()}
+      >
+        <ul class="flex flex-col gap-2.5 text-sm text-text">
+          <li class="flex items-center gap-2">
+            <span
+              class="size-2 shrink-0 rounded-full {probeDotClass(connectivity.apiReachable)}"
+              title={probeStateLabel(connectivity.apiReachable)}
+              aria-hidden="true"
+            ></span>
+            <span class="min-w-0 flex-1 truncate">{t('statusLineApi')}</span>
+            <span class="sr-only">{probeStateLabel(connectivity.apiReachable)}</span>
+          </li>
+          <li class="flex items-center gap-2">
+            <span
+              class="size-2 shrink-0 rounded-full {probeDotClass(connectivity.edgeReachable)}"
+              title={probeStateLabel(connectivity.edgeReachable)}
+              aria-hidden="true"
+            ></span>
+            <span class="min-w-0 flex-1 truncate">{t('statusLineEdge')}</span>
+            <span class="sr-only">{probeStateLabel(connectivity.edgeReachable)}</span>
+          </li>
+          {#if !isTauri()}
+            <li class="flex items-center gap-2">
+              <span
+                class="size-2 shrink-0 rounded-full {probeDotClass(connectivity.siteReachable)}"
+                title={probeStateLabel(connectivity.siteReachable)}
+                aria-hidden="true"
+              ></span>
+              <span class="min-w-0 flex-1 truncate">{t(siteStatusLabelKey())}</span>
+              <span class="sr-only">{probeStateLabel(connectivity.siteReachable)}</span>
+            </li>
+          {/if}
+        </ul>
+        {#if isTauri()}
+          <a
+            href="/connection"
+            class="mt-3 block text-sm font-medium text-brand hover:underline"
+            onclick={() => {
+              statusOpen = false;
+              onNavClick();
+            }}
+          >
+            {t('connectionOpenLink')}
+          </a>
+        {/if}
+      </div>
+    {/if}
+  </div>
 </aside>

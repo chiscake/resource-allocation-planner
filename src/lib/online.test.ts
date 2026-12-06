@@ -94,12 +94,11 @@ describe('probeSupabaseEdge / probeOrigin / isLocalWebOrigin', () => {
         anonKey: 'should-not-be-sent',
       }),
     ).resolves.toBe(true);
-    expect(fetchImpl).toHaveBeenCalledWith(
-      'http://127.0.0.1:54321/functions/v1/',
-      expect.objectContaining({ method: 'GET' }),
-    );
-    const init = fetchImpl.mock.calls[0]?.[1] as RequestInit | undefined;
-    expect(init?.headers).toBeUndefined();
+    expect(fetchImpl).toHaveBeenCalledWith('http://127.0.0.1:54321/functions/v1/', {
+      method: 'GET',
+      signal: expect.any(AbortSignal),
+      headers: undefined,
+    });
   });
 
   it('probes site origin', async () => {

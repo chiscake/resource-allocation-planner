@@ -167,7 +167,7 @@ Local (`supabase/config.toml`): `enable_signup = true`, `enable_confirmations = 
 | Local stack | `pnpm db:reset` — start + reset + seed + `db:fn:serve`; Edge: `db:fn:serve` / `db:fn:stop`                |
 | Installer   | `pnpm tauri:build` — desktop bundle (local only)                                                          |
 | Runtime cfg | Tauri `appsettings.json` (app config dir); module `src/lib/runtime-config/`; UI `/connection` + settings  |
-| Status chip | `connectivity.svelte.ts` — API + Edge (+ web origin); popover in `AppHeader`                              |
+| Status chip | `connectivity.svelte.ts` — API + Edge (+ web origin); bottom section in `AppSidebar`                      |
 | Edge        | `solve`, `run_mutations`, `admin-create-user`, `admin-users`, `session-revoke`                            |
 | Venue       | Web = cloud when online (fallback local); Tauri UI toggle                                                 |
 
