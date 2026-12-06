@@ -4,6 +4,7 @@ version = "1.0.0"
 description = "Resource Allocation Planner"
 authors = ["you"]
 edition = "2021"
+license = "MIT"
 
 [lib]
 name = "resource_allocation_planner_lib"

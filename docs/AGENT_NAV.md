@@ -83,7 +83,11 @@ resource-allocation-planner/
 │   │   └── _shared/solver/      # Edge mirror: registry + methods (keep ↔ src/lib/solver)
 │   └── seed.sql                 # noop; users via seed:users
 ├── src-tauri/
-└── docs/uml/                    # course UML: deployment, use-case, sequence, classes
+├── LICENSE                      # MIT (2026 chiscake)
+├── README.md                    # product overview (RU)
+└── docs/
+    ├── uml/                     # course UML: deployment, use-case, sequence, classes
+    └── deliverables/            # git: ОПР.КП.md + images/* only (other formats gitignored)
 ```
 
 **Dev:** `pnpm dev` → http://127.0.0.1:5400 (HMR 5401).  
