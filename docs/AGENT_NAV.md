@@ -117,7 +117,7 @@ Client signup passes `emailRedirectTo: {origin}/app`. If the URL is not allow-li
 
 Local (`supabase/config.toml`): `enable_signup = true`, `enable_confirmations = false`, `site_url` / redirect URLs on **:5400**. Restart stack after changing Auth config.
 
-**Desktop installer:** `pnpm tauri:build` (slow; not part of CI — run locally for `.msi`/bundle).
+**Desktop installer:** `pnpm tauri:build` (slow; not part of CI — NSIS only; copies portable exe + setup into `publish/`).
 
 ---
 
@@ -165,7 +165,7 @@ Local (`supabase/config.toml`): `enable_signup = true`, `enable_confirmations = 
 | Orgs UI     | Sidebar, task attach, org trash, `/app/org`; flag `PUBLIC_SHOW_ORGS` (UI only; schema/RLS/seed orgs stay) |
 | Cloud seed  | `pnpm seed:users:cloud` — same users against linked RAP project                                           |
 | Local stack | `pnpm db:reset` — start + reset + seed + `db:fn:serve`; Edge: `db:fn:serve` / `db:fn:stop`                |
-| Installer   | `pnpm tauri:build` — desktop bundle (local only)                                                          |
+| Installer   | `pnpm tauri:build` — NSIS + copy to `publish/` (portable + setup; local only)                             |
 | Runtime cfg | Tauri `appsettings.json` (app config dir); module `src/lib/runtime-config/`; UI `/connection` + settings  |
 | Status chip | `connectivity.svelte.ts` — API + Edge (+ web origin); bottom section in `AppSidebar`                      |
 | Edge        | `solve`, `run_mutations`, `admin-create-user`, `admin-users`, `session-revoke`                            |

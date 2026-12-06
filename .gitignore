@@ -257,6 +257,9 @@ supabase/.branches/
 src-tauri/target/
 .vite/
 
+# Local tauri:build output (portable exe + NSIS installer)
+/publish/
+
 # Rust template ignores Cargo.lock; this is an application — keep it
 !src-tauri/Cargo.lock
 .vercel

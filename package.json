@@ -23,7 +23,7 @@
     "db:reset": "supabase start && supabase db reset && pnpm seed:users && pnpm db:fn:serve",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
-    "tauri:build": "tauri build",
+    "tauri:build": "tauri build && node scripts/publish-tauri-artifacts.mjs",
     "seed:users:cloud": "node --env-file=.env.cloud scripts/seed-users.mjs"
   },
   "dependencies": {
