@@ -85,15 +85,21 @@ describe('probeSupabase', () => {
 });
 
 describe('probeSupabaseEdge / probeOrigin / isLocalWebOrigin', () => {
-  it('probes functions/v1', async () => {
+  it('probes functions/v1 without custom headers (avoid CORS preflight)', async () => {
     const fetchImpl = vi.fn(async () => new Response(null, { status: 404 }));
     await expect(
-      probeSupabaseEdge('http://127.0.0.1:54321/', { fetchImpl, timeoutMs: 100 }),
+      probeSupabaseEdge('http://127.0.0.1:54321/', {
+        fetchImpl,
+        timeoutMs: 100,
+        anonKey: 'should-not-be-sent',
+      }),
     ).resolves.toBe(true);
     expect(fetchImpl).toHaveBeenCalledWith(
       'http://127.0.0.1:54321/functions/v1/',
       expect.objectContaining({ method: 'GET' }),
     );
+    const init = fetchImpl.mock.calls[0]?.[1] as RequestInit | undefined;
+    expect(init?.headers).toBeUndefined();
   });
 
   it('probes site origin', async () => {

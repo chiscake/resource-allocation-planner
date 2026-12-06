@@ -112,22 +112,24 @@ export async function probeSupabase(
   });
 }
 
-/** Supabase Edge Functions gateway (`/functions/v1/`). Any HTTP response = up. */
+/**
+ * Supabase Edge Functions gateway (`/functions/v1/`). Any HTTP response = up.
+ *
+ * Intentionally a CORS-"simple" GET with **no** custom headers: `Accept: application/json`
+ * + `apikey` force a browser OPTIONS preflight; cloud Functions root often answers that
+ * with 404 **without** ACAO, so `fetch` throws and the probe falsely reports down
+ * even though the gateway is reachable (POST to `/functions/v1/solve` still works).
+ */
 export async function probeSupabaseEdge(
   baseUrl: string,
   opts?: { timeoutMs?: number; fetchImpl?: typeof fetch; anonKey?: string },
 ): Promise<boolean> {
   const root = baseUrl.replace(/\/$/, '');
   if (!root) return false;
-  const headers: Record<string, string> = { Accept: 'application/json' };
-  if (opts?.anonKey) {
-    headers.apikey = opts.anonKey;
-    headers.Authorization = `Bearer ${opts.anonKey}`;
-  }
+  void opts?.anonKey; // API parity with probeSupabase; unused on purpose (see comment).
   return probeHttp(`${root}/functions/v1/`, {
     timeoutMs: opts?.timeoutMs,
     fetchImpl: opts?.fetchImpl,
-    headers,
   });
 }
 
