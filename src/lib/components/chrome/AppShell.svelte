@@ -8,7 +8,8 @@
   import { startDevicePresenceTracking } from '$lib/db/device-sessions';
   import { clearDemoOfflineSession, isDemoOfflineSession } from '$lib/db/demo-session';
   import { DEMO_ACCOUNT_EMAIL } from '$lib/demo/account';
-  import { syncDirtyTasks } from '$lib/db/sync-task';
+  import { syncAll } from '$lib/db/sync-all';
+  import { reconcileDemoIdentity } from '$lib/db/demo-identity';
   import { waitForWrites } from '$lib/db/inflight-writes';
   import { toast } from 'svelte-sonner';
   import { getLocalUser } from '$lib/db/local-session';
@@ -46,7 +47,7 @@
     if (syncing) return;
     syncing = true;
     try {
-      const res = await syncDirtyTasks(userId);
+      const res = await syncAll(userId);
       if (res.synced > 0) toast.success(t('syncDone', { n: String(res.synced) }));
       if (res.conflicts > 0) toast.warning(t('syncConflicts'));
     } finally {
@@ -59,6 +60,18 @@
     void demoSession;
     if (!signedIn || !uid || isAppOffline()) return;
     void runBackgroundSync(uid);
+    const tick = () => {
+      if (!isAppOffline()) void runBackgroundSync(uid);
+    };
+    const timer = setInterval(tick, 30_000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') tick();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   });
 
   const showQuickLogin = isDevQuickLoginEnabled(env.PUBLIC_DEV_QUICK_LOGIN);
@@ -87,6 +100,7 @@
   }
 
   async function applyUser(user: User | null) {
+    if (user && !isDemoOfflineSession()) await reconcileDemoIdentity(user);
     signedIn = !!user;
     userEmail = user?.email ?? '';
     authUserId = user?.id ?? null;
@@ -128,7 +142,7 @@
   async function logout() {
     // Let an in-flight solve finish saving, then flush dirty tasks while the JWT still exists.
     await waitForWrites();
-    if (authUserId && !isAppOffline()) await syncDirtyTasks(authUserId);
+    if (authUserId && !isAppOffline()) await syncAll(authUserId);
     clearDemoOfflineSession();
     await supabase.auth.signOut({ scope: 'local' });
     location.href = '/app';

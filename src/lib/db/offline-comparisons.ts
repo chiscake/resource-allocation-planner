@@ -5,6 +5,8 @@ export type OfflineSavedComparison = {
   id: string;
   node_ids: string[];
   created_at: string;
+  /** Created offline; not yet inserted into `comparisons` (cleared by sync). */
+  localOnly?: boolean;
 };
 
 export type OfflineComparisonsSnapshot = {
@@ -58,6 +60,7 @@ export async function persistOfflineComparison(
       id: crypto.randomUUID(),
       node_ids: [...ids],
       created_at: now,
+      localOnly: true,
     });
   }
   rows.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
@@ -71,4 +74,8 @@ export async function deleteOfflineComparison(userId: string, id: string): Promi
     userId,
     prev.rows.filter((r) => r.id !== id),
   );
+}
+
+export async function clearOfflineComparisons(userId: string): Promise<void> {
+  await getOfflineBackend().delete('meta', comparisonsMetaKey(userId));
 }

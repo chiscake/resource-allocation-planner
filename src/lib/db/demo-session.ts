@@ -8,6 +8,18 @@ import {
 import { isTauri } from '$lib/platform';
 
 const FLAG_KEY = 'rap_demo_offline_auth';
+export const DEMO_REAL_USER_ID_KEY = 'rap_demo_real_user_id';
+
+/** Last real Auth id of demo@ on this device (seed may not match the fixed UUID). */
+export function rememberedDemoUserId(): string | null {
+  if (typeof localStorage === 'undefined') return null;
+  return localStorage.getItem(DEMO_REAL_USER_ID_KEY);
+}
+
+/** Owner id for the offline persona: real demo@ id if known, else the fixed seed UUID. */
+export function getDemoOfflineUserId(): string {
+  return rememberedDemoUserId() ?? DEMO_ACCOUNT_USER_ID;
+}
 
 export function isDemoOfflineSession(): boolean {
   if (typeof localStorage === 'undefined') return false;
@@ -23,7 +35,7 @@ export function clearDemoOfflineSession(): void {
 export function buildDemoOfflineUser(): User {
   const now = new Date().toISOString();
   return {
-    id: DEMO_ACCOUNT_USER_ID,
+    id: getDemoOfflineUserId(),
     aud: 'authenticated',
     role: 'authenticated',
     email: DEMO_ACCOUNT_EMAIL,
