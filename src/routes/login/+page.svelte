@@ -9,6 +9,7 @@
   import { uploadGuestIfAny } from '$lib/db/upload-guest';
   import { authErrorMessage } from '$lib/db/auth-errors';
   import { mfaErrorMessage } from '$lib/db/mfa-errors';
+  import { isTauri } from '$lib/platform';
   import Button from '$lib/components/ui/Button.svelte';
   import Input from '$lib/components/ui/Input.svelte';
   import InlineAlert from '$lib/components/ui/InlineAlert.svelte';
@@ -248,6 +249,9 @@
           <Button variant="ghost" type="button" onclick={() => setMode('login')}>
             {t('switchToLogin')}
           </Button>
+        {/if}
+        {#if isTauri()}
+          <Button variant="ghost" href="/connection">{t('connectionOpenLink')}</Button>
         {/if}
       {/if}
     </div>

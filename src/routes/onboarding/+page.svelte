@@ -107,5 +107,8 @@
     <Button variant="secondary" class="w-full sm:w-auto sm:min-w-[14rem]" onclick={goGuest}>
       {t('onboardingContinueGuest')}
     </Button>
+    <Button variant="ghost" class="w-full sm:w-auto" href="/connection">
+      {t('connectionOpenLink')}
+    </Button>
   </div>
 </main>

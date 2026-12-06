@@ -60,6 +60,35 @@ export async function withTimeout<T>(
   }
 }
 
+async function probeHttp(
+  url: string,
+  opts?: {
+    timeoutMs?: number;
+    fetchImpl?: typeof fetch;
+    headers?: Record<string, string>;
+  },
+): Promise<boolean> {
+  if (!url) return false;
+  const timeoutMs = opts?.timeoutMs ?? DEFAULT_NETWORK_TIMEOUT_MS;
+  const doFetch = opts?.fetchImpl ?? fetch;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      await doFetch(url, {
+        method: 'GET',
+        signal: controller.signal,
+        headers: opts?.headers,
+      });
+      return true;
+    } finally {
+      clearTimeout(timer);
+    }
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Lightweight reachability check against the Supabase project URL.
  * Hits PostgREST with the publishable key (same CORS path as the JS client).
@@ -71,29 +100,105 @@ export async function probeSupabase(
 ): Promise<boolean> {
   const root = baseUrl.replace(/\/$/, '');
   if (!root) return false;
-  const timeoutMs = opts?.timeoutMs ?? DEFAULT_NETWORK_TIMEOUT_MS;
-  const doFetch = opts?.fetchImpl ?? fetch;
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (opts?.anonKey) {
     headers.apikey = opts.anonKey;
     headers.Authorization = `Bearer ${opts.anonKey}`;
   }
+  return probeHttp(`${root}/rest/v1/`, {
+    timeoutMs: opts?.timeoutMs,
+    fetchImpl: opts?.fetchImpl,
+    headers,
+  });
+}
+
+export type PublishableKeyProbe = 'ok' | 'unreachable' | 'invalid_key';
+
+/**
+ * Stricter check for the connection form: detect wrong publishable/anon key.
+ * Uses Auth settings endpoint — valid key → HTTP response without "Invalid API key".
+ */
+export async function probeSupabasePublishableKey(
+  baseUrl: string,
+  anonKey: string,
+  opts?: { timeoutMs?: number; fetchImpl?: typeof fetch },
+): Promise<PublishableKeyProbe> {
+  const root = baseUrl.replace(/\/$/, '');
+  const key = anonKey.trim();
+  if (!root || !key) return 'invalid_key';
+  const timeoutMs = opts?.timeoutMs ?? DEFAULT_NETWORK_TIMEOUT_MS;
+  const doFetch = opts?.fetchImpl ?? fetch;
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      await doFetch(`${root}/rest/v1/`, {
+      const res = await doFetch(`${root}/auth/v1/settings`, {
         method: 'GET',
         signal: controller.signal,
-        headers,
+        headers: {
+          Accept: 'application/json',
+          apikey: key,
+          Authorization: `Bearer ${key}`,
+        },
       });
-      return true;
+      const text = (await res.text()).toLowerCase();
+      if (text.includes('invalid api key') || text.includes('invalid authentication credentials')) {
+        return 'invalid_key';
+      }
+      // 401 with empty/other body can still mean bad JWT for this project.
+      if (res.status === 401) return 'invalid_key';
+      return 'ok';
     } finally {
       clearTimeout(timer);
     }
   } catch {
-    return false;
+    return 'unreachable';
   }
+}
+
+/**
+ * Supabase Edge Functions gateway (`/functions/v1/`). Any HTTP response = up.
+ *
+ * Intentionally a CORS-"simple" GET with **no** custom headers: `Accept: application/json`
+ * + `apikey` force a browser OPTIONS preflight; cloud Functions root often answers that
+ * with 404 **without** ACAO, so `fetch` throws and the probe falsely reports down
+ * even though the gateway is reachable (POST to `/functions/v1/solve` still works).
+ */
+export async function probeSupabaseEdge(
+  baseUrl: string,
+  opts?: { timeoutMs?: number; fetchImpl?: typeof fetch; anonKey?: string },
+): Promise<boolean> {
+  const root = baseUrl.replace(/\/$/, '');
+  if (!root) return false;
+  void opts?.anonKey; // API parity with probeSupabase; unused on purpose (see comment).
+  return probeHttp(`${root}/functions/v1/`, {
+    timeoutMs: opts?.timeoutMs,
+    fetchImpl: opts?.fetchImpl,
+  });
+}
+
+/** Web shell origin (Vercel / local Vite). */
+export async function probeOrigin(
+  origin: string,
+  opts?: { timeoutMs?: number; fetchImpl?: typeof fetch },
+): Promise<boolean> {
+  const root = origin.replace(/\/$/, '');
+  if (!root) return false;
+  return probeHttp(`${root}/`, {
+    timeoutMs: opts?.timeoutMs,
+    fetchImpl: opts?.fetchImpl,
+  });
+}
+
+/** Localhost / private LAN → label as local site, else «Vercel». */
+export function isLocalWebOrigin(hostname: string): boolean {
+  const h = hostname.trim().toLowerCase();
+  if (h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || h === '::1') return true;
+  if (h.endsWith('.local')) return true;
+  if (/^10\.\d+\.\d+\.\d+$/.test(h)) return true;
+  if (/^192\.168\.\d+\.\d+$/.test(h)) return true;
+  if (/^172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+$/.test(h)) return true;
+  return false;
 }
 
 /** Best-effort: offline flag or common fetch/Supabase transport failure text. */

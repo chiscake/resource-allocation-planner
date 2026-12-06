@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { ArrowDown, ArrowUp, Check, EllipsisVertical } from '@lucide/svelte';
   import { supabase } from '$lib/db/supabase';
-  import { env } from '$env/dynamic/public';
+  import { getRuntimeConfig } from '$lib/runtime-config';
   import { t } from '$lib/i18n';
   import { copyToClipboard } from '$lib/ui/clipboard';
   import PageHeader from '$lib/components/ui/PageHeader.svelte';
@@ -252,7 +252,7 @@
     return {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${session.session?.access_token}`,
-      apikey: env.PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '',
+      apikey: getRuntimeConfig().publishableKey,
     };
   }
 
@@ -261,7 +261,7 @@
     status: number;
     data: Record<string, unknown>;
   }> {
-    const res = await fetch(`${env.PUBLIC_SUPABASE_URL}/functions/v1/admin-users`, {
+    const res = await fetch(`${getRuntimeConfig().supabaseUrl}/functions/v1/admin-users`, {
       method: 'POST',
       headers: await authHeaders(),
       body: JSON.stringify(body),
@@ -327,7 +327,7 @@
   async function createUser() {
     createMsg = '';
     try {
-      const res = await fetch(`${env.PUBLIC_SUPABASE_URL}/functions/v1/admin-create-user`, {
+      const res = await fetch(`${getRuntimeConfig().supabaseUrl}/functions/v1/admin-create-user`, {
         method: 'POST',
         headers: await authHeaders(),
         body: JSON.stringify({ email, password, display_name: displayName }),
