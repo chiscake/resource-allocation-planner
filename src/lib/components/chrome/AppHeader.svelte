@@ -2,7 +2,8 @@
   import { Menu, Bell, LogOut, LogIn, Settings } from '@lucide/svelte';
   import { page } from '$app/state';
   import { DEMO_ACCOUNT_EMAIL, DEMO_ACCOUNT_PASSWORD } from '$lib/demo/account';
-  import { clearDemoOfflineSession } from '$lib/db/demo-session';
+  import { clearDemoOfflineSession, isDemoOfflineSession } from '$lib/db/demo-session';
+  import { isAppOffline, refreshConnectivityProbe } from '$lib/connectivity.svelte';
   import { supabase } from '$lib/db/supabase';
   import { t } from '$lib/i18n';
   import Badge from '$lib/components/ui/Badge.svelte';
@@ -63,6 +64,12 @@
     if (demoRetryBusy) return;
     demoRetryBusy = true;
     try {
+      if (!isDemoOfflineSession()) {
+        await refreshConnectivityProbe();
+        if (isAppOffline()) toast.error(t('demoOfflineRetryFailed'));
+        else toast.success(t('demoOfflineReconnected'));
+        return;
+      }
       const { data, error } = await supabase.auth.signInWithPassword({
         email: DEMO_ACCOUNT_EMAIL,
         password: DEMO_ACCOUNT_PASSWORD,

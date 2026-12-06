@@ -7,6 +7,9 @@
   import { supabase } from '$lib/db/supabase';
   import { startDevicePresenceTracking } from '$lib/db/device-sessions';
   import { clearDemoOfflineSession, isDemoOfflineSession } from '$lib/db/demo-session';
+  import { DEMO_ACCOUNT_EMAIL } from '$lib/demo/account';
+  import { syncDirtyTasks } from '$lib/db/sync-task';
+  import { toast } from 'svelte-sonner';
   import { getLocalUser } from '$lib/db/local-session';
   import { ensureBundledPublicTemplatesIfEmpty } from '$lib/db/offline-templates';
   import AppHeader from '$lib/components/chrome/AppHeader.svelte';
@@ -16,7 +19,7 @@
   import { isDevQuickLoginEnabled } from '$lib/devQuickLogin';
   import { t } from '$lib/i18n';
   import { chrome, initChromeNav, closeMobileNav } from '$lib/chrome/chrome.svelte';
-  import { startConnectivityTracking } from '$lib/connectivity.svelte';
+  import { isAppOffline, startConnectivityTracking } from '$lib/connectivity.svelte';
 
   let { children }: { children: Snippet } = $props();
 
@@ -27,7 +30,35 @@
   let isAdmin = $state(false);
   let isMod = $state(false);
   let signedIn = $state(false);
-  let demoOffline = $state(false);
+  let demoSession = $state(false);
+
+  /** demo@ account: badge while on the offline persona or whenever the server is unreachable. */
+  const demoOffline = $derived(
+    signedIn &&
+      userEmail.trim().toLowerCase() === DEMO_ACCOUNT_EMAIL &&
+      (demoSession || isAppOffline()),
+  );
+
+  let syncing = false;
+
+  async function runBackgroundSync(userId: string) {
+    if (syncing) return;
+    syncing = true;
+    try {
+      const res = await syncDirtyTasks(userId);
+      if (res.synced > 0) toast.success(t('syncDone', { n: String(res.synced) }));
+      if (res.conflicts > 0) toast.warning(t('syncConflicts'));
+    } finally {
+      syncing = false;
+    }
+  }
+
+  $effect(() => {
+    const uid = authUserId;
+    void demoSession;
+    if (!signedIn || !uid || isAppOffline()) return;
+    void runBackgroundSync(uid);
+  });
 
   const showQuickLogin = isDevQuickLoginEnabled(env.PUBLIC_DEV_QUICK_LOGIN);
 
@@ -58,7 +89,7 @@
     signedIn = !!user;
     userEmail = user?.email ?? '';
     authUserId = user?.id ?? null;
-    demoOffline = isDemoOfflineSession() && !!user;
+    demoSession = isDemoOfflineSession() && !!user;
     const role = user?.app_metadata?.role;
     isAdmin = role === 'admin';
     isMod = role === 'mod';
@@ -71,7 +102,7 @@
 
     const metaName = metaDisplayName(user);
     userDisplayName = metaName;
-    if (demoOffline) {
+    if (demoSession) {
       userDisplayName = metaName || user.email?.split('@')[0] || '';
       return;
     }

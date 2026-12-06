@@ -85,7 +85,7 @@ Single backlog of work **not** required for current shipped scope. Prefer editin
 - [ ] `source_id` on templates (explicitly rejected for current scope)
 - [ ] `batch_id` for grouped what-if / runs
 - [ ] Fork / unshare: copy **all** what-if generations + base snapshots (today: latest live gen only)
-- [ ] Offline **sync queue** / auto-push on `online` for dirty cached tasks (today: IndexedDB cache + list merge of dirty local-only roots + manual Retry on task page; see `offline-tasks.ts` / ACCESS footnote 12)
+- [ ] Offline sync coverage beyond tasks: personal templates, fork/share/org writes, per-field merge (today: `syncDirtyTasks` auto-push for owned task trees + conflict dialog on open; see `sync-task.ts` / ACCESS footnote 14)
 - [ ] Share **sensitivity-child** nodes (today: root + children fork as decided; no child-only share productization)
 - [ ] `jsonb` payloads on `audit_events` (today: typed columns only)
 - [ ] Full write-ACL beyond hide / soft-delete rules already fixed
