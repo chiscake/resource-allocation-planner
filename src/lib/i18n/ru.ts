@@ -850,6 +850,7 @@ const ru = {
   sectionNavMutations: 'Мутации',
   comments: 'Комментарии',
   commentsEmpty: 'Пока нет комментариев',
+  commentsOfflineHint: 'Комментарии недоступны без связи с сервером.',
   commentsPlaceholder: 'Написать комментарий…',
   commentsAdd: 'Добавить',
   commentsDelete: 'Удалить',
