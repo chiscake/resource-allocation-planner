@@ -55,7 +55,7 @@ const ru = {
   statusLineApi: 'Supabase API',
   statusLineApiHint: 'Доступ к вашим данным в облаке: вход, задачи, шаблоны и уведомления.',
   statusLineEdge: 'Supabase Edge',
-  statusLineEdgeHint: 'Облачный расчёт плана: solve и run_mutations.',
+  statusLineEdgeHint: 'Облачный расчёт плана.',
   statusLineVercel: 'Vercel',
   statusLineLocalSite: 'Локальный сервер',
   statusUp: 'доступен',
