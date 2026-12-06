@@ -588,6 +588,8 @@
         session.lastResponse?.solver_meta ?? node?.solver_meta,
       );
       if (!ok) return;
+      const localPack = localKidsAsPack();
+      if (localPack && !(await persistSensitivityKids(localPack))) return;
       // After a successful save retry, refresh kids/share if we can; keep session if reload fails.
       await load();
     }
@@ -690,6 +692,78 @@
     return setActiveWhatIfGeneration(nextGen);
   }
 
+  /** Offline / failed root save: keep the pack as local kids (created_at null) so the table renders. */
+  async function stageLocalSensitivity(pack: RunMutationsResponse) {
+    if (!node) return;
+    const local = await getLocalUser();
+    const ownerId = local?.id ?? node.owner_id;
+    const nextGen = nextGenerationNumber(generations);
+    const now = new Date().toISOString();
+    const archived = children.map((c) =>
+      !c.deleted_at && (isSensitivityChild(c) || isWhatIfBase(c)) ? { ...c, deleted_at: now } : c,
+    );
+    const common = {
+      parent_id: node.id,
+      org_id: node.org_id,
+      org_visibility: node.org_visibility,
+      is_favorite: false,
+      owner_id: ownerId,
+      deleted_at: null,
+      active_what_if_generation: null,
+      what_if_generation: nextGen,
+      updated_at: now,
+      created_at: null,
+    };
+    const baseRow: NodeRow = {
+      ...common,
+      id: crypto.randomUUID(),
+      kind: KIND_WHAT_IF_BASE,
+      title: t('whatIf'),
+      model: node.model,
+      mutation: null,
+      result: node.result,
+      solver_meta: node.solver_meta ?? null,
+    };
+    const rows: NodeRow[] = pack.items.map((item) => ({
+      ...common,
+      id: crypto.randomUUID(),
+      kind: KIND_SENSITIVITY,
+      title: item.mutation.label ?? item.mutation.kind,
+      model: item.model,
+      mutation: item.mutation,
+      result: item.response.result ?? null,
+      solver_meta: item.response.solver_meta,
+    }));
+    children = [...archived, baseRow, ...rows];
+    activeWhatIfGeneration = nextGen;
+    node = { ...node, active_what_if_generation: nextGen };
+    showEmptyCurrentSlot = false;
+    genIndex = defaultPagerIndex(
+      buildPagerSlots(collectGenerations(children), nextGen, { includeEmptyCurrent: false }),
+    );
+    await writeTaskCache(true);
+  }
+
+  function localKidsAsPack(): RunMutationsResponse | null {
+    const kids = children.filter(
+      (c) => !c.created_at && !c.deleted_at && isSensitivityChild(c) && c.mutation,
+    );
+    if (!kids.length) return null;
+    return {
+      status: 'done',
+      solver_meta: kids[0].solver_meta as SolverMeta,
+      items: kids.map((c) => ({
+        mutation: c.mutation as Mutation,
+        model: c.model,
+        response: {
+          status: 'done',
+          result: c.result,
+          solver_meta: c.solver_meta,
+        } as unknown as RunMutationsResponse['items'][number]['response'],
+      })),
+    };
+  }
+
   async function onVerifyReport(report: VerifyReport) {
     if (!report.anyMismatch || !node) return;
     const rows = [];
@@ -747,6 +821,9 @@
       if (!error) error = session.error || t('taskSolveSaveOffline');
       session.error = '';
       pendingRetry = 'save';
+      if (session.includeSensitivity && cycle.mutationsResponse?.status === 'done') {
+        await stageLocalSensitivity(cycle.mutationsResponse);
+      }
       return;
     }
 
