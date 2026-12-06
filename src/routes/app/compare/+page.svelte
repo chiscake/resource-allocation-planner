@@ -4,6 +4,13 @@
   import { page } from '$app/state';
   import { supabase } from '$lib/db/supabase';
   import { getLocalUser } from '$lib/db/local-session';
+  import { isAppOffline } from '$lib/connectivity.svelte';
+  import {
+    deleteOfflineComparison,
+    loadOfflineComparisons,
+    persistOfflineComparison,
+  } from '$lib/db/offline-comparisons';
+  import { findCachedNodeView } from '$lib/db/offline-tasks';
   import { t } from '$lib/i18n';
   import type { Model, SolveResult } from '$lib/domain';
   import { formatCompareIds, nodeIdsEqual, parseCompareIds } from '$lib/domain';
@@ -42,6 +49,16 @@
   const primary = $derived(views[0] ?? null);
 
   async function loadSaved() {
+    const user = await getLocalUser();
+    if (!user) {
+      saved = [];
+      return;
+    }
+    if (isAppOffline()) {
+      const snap = await loadOfflineComparisons(user.id);
+      saved = (snap?.rows ?? []) as SavedRow[];
+      return;
+    }
     const { data } = await supabase
       .from('comparisons')
       .select('id, node_ids, created_at')
@@ -105,6 +122,15 @@
     }
     loading = true;
     try {
+      if (isAppOffline()) {
+        const rows: NodeView[] = [];
+        for (const id of ids) {
+          const hit = await findCachedNodeView(id);
+          if (hit) rows.push(hit);
+        }
+        views = rows;
+        return;
+      }
       const { data } = await supabase
         .from('solve_nodes')
         .select('id, title, result, model')
@@ -120,6 +146,13 @@
   /** Dedupe by ordered node_ids; bump created_at or insert when ≥2. */
   async function persistComparison(ids: string[]) {
     if (ids.length < 2) return;
+    if (isAppOffline()) {
+      const user = await getLocalUser();
+      if (!user) return;
+      await persistOfflineComparison(user.id, ids);
+      await loadSaved();
+      return;
+    }
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -202,7 +235,12 @@
   async function hardDelete() {
     if (!pendingHardDeleteId) return;
     const id = pendingHardDeleteId;
-    await supabase.from('comparisons').delete().eq('id', id);
+    if (isAppOffline()) {
+      const user = await getLocalUser();
+      if (user) await deleteOfflineComparison(user.id, id);
+    } else {
+      await supabase.from('comparisons').delete().eq('id', id);
+    }
     pendingHardDeleteId = null;
     await loadSaved();
   }

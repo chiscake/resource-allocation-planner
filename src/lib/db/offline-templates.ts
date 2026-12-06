@@ -1,3 +1,4 @@
+import { BUNDLED_PUBLIC_TEMPLATES } from '$lib/demo/bundled-public-templates';
 import { getOfflineBackend } from '$lib/db/offline-idb';
 import type { PublishStatus } from '$lib/db/template-publish';
 import type { Model } from '$lib/domain';
@@ -57,6 +58,16 @@ export async function loadPublicTemplatesCache(): Promise<PublicTemplatesSnapsho
 
 export async function clearPublicTemplatesCache(): Promise<void> {
   await getOfflineBackend().delete('meta', PUBLIC_META_KEY);
+}
+
+/**
+ * If the public catalog cache is empty, seed the bundled snapshot (Task 13 + seed catalog).
+ * Returns the cache snapshot after ensure (existing or newly seeded).
+ */
+export async function ensureBundledPublicTemplatesIfEmpty(): Promise<PublicTemplatesSnapshot> {
+  const existing = await loadPublicTemplatesCache();
+  if (existing?.rows?.length) return existing;
+  return savePublicTemplatesCache(BUNDLED_PUBLIC_TEMPLATES.map((r) => ({ ...r })));
 }
 
 export async function savePersonalTemplatesCache(

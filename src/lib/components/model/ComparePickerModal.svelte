@@ -1,5 +1,7 @@
 <script lang="ts">
   import { supabase } from '$lib/db/supabase';
+  import { isAppOffline } from '$lib/connectivity.svelte';
+  import { listCachedTaskRecords } from '$lib/db/offline-tasks';
   import {
     COMPARE_MAX_IDS,
     KIND_SENSITIVITY,
@@ -55,10 +57,56 @@
     void loadTree();
   });
 
+  function mapVisibleChildren(rootModel: Model, kids: ChildRow[]): ChildRow[] {
+    return kids.filter((c) => {
+      if (c.kind === KIND_SENSITIVITY) return true;
+      if (c.kind === KIND_WHAT_IF_BASE) {
+        return rootModel && c.model ? !modelsEqual(c.model, rootModel) : false;
+      }
+      return false;
+    });
+  }
+
+  async function loadTreeFromCache() {
+    const records = await listCachedTaskRecords();
+    const sorted = [...records].sort(
+      (a, b) =>
+        new Date(b.root.updated_at ?? b.lastAccessAt).getTime() -
+        new Date(a.root.updated_at ?? a.lastAccessAt).getTime(),
+    );
+    roots = sorted
+      .filter((rec) => !rec.root.deleted_at)
+      .map((rec) => {
+        const childList: ChildRow[] = rec.children
+          .filter((c) => !c.deleted_at)
+          .map((c) => ({
+            id: c.id,
+            title: c.title,
+            kind: c.kind,
+            parent_id: c.parent_id ?? rec.id,
+            what_if_generation: c.what_if_generation,
+            mutation: c.mutation,
+            model: c.model,
+            result: c.result,
+          }));
+        return {
+          id: rec.root.id,
+          title: rec.root.title,
+          model: rec.root.model,
+          result: rec.root.result,
+          children: mapVisibleChildren(rec.root.model, childList),
+        };
+      });
+  }
+
   async function loadTree() {
     loading = true;
     loadError = '';
     try {
+      if (isAppOffline()) {
+        await loadTreeFromCache();
+        return;
+      }
       const { data: rootData, error: rootErr } = await supabase
         .from('solve_nodes')
         .select('id, title, model, result')
@@ -83,14 +131,7 @@
 
       roots = rootList.map((r) => {
         const kids = childList.filter((c) => c.parent_id === r.id);
-        const visible = kids.filter((c) => {
-          if (c.kind === KIND_SENSITIVITY) return true;
-          if (c.kind === KIND_WHAT_IF_BASE) {
-            return r.model && c.model ? !modelsEqual(c.model, r.model) : false;
-          }
-          return false;
-        });
-        return { ...r, children: visible };
+        return { ...r, children: mapVisibleChildren(r.model, kids) };
       });
     } catch (e) {
       loadError = e instanceof Error ? e.message : String(e);

@@ -29,6 +29,12 @@ export const DEV_QUICK_ACCOUNTS: readonly DevQuickAccount[] = [
     role: 'mod',
   },
   {
+    label: 'Demo',
+    email: 'demo@example.com',
+    password: DEV_QUICK_PASSWORD,
+    role: 'user',
+  },
+  {
     label: 'Demo 1',
     email: 'demo1@example.com',
     password: DEV_QUICK_PASSWORD,

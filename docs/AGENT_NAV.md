@@ -48,7 +48,8 @@ resource-allocation-planner/
 │   │   ├── solver/              # contract/registry/run + methods/{lp,ipm,ga,dln} × engine
 │   │   ├── display/             # roundPlan / roundPref (UI post-process, not solver)
 │   │   ├── api/solve.ts         # Edge or local transport (+ method + engine + local fallback)
-│   │   ├── db/                  # supabase, local-session, guest, upload-guest, offline-*, audit, …
+│   │   ├── demo/                # demo@ constants + bundled public templates snapshot
+│   │   ├── db/                  # supabase, local-session, demo-session, guest, upload-guest, offline-*, audit, …
 │   │   ├── chrome/              # nav/drawer chrome state
 │   │   ├── components/          # chrome/ (AppShell, AppHeader, …) + model/ + graph/
 │   │   ├── i18n/                # ru
@@ -153,23 +154,24 @@ Local (`supabase/config.toml`): `enable_signup = true`, `enable_confirmations = 
 
 ## Entrypoints
 
-| Concern     | Path / command                                                                                            |
-| ----------- | --------------------------------------------------------------------------------------------------------- |
-| Dev         | `pnpm dev` :5400                                                                                          |
-| Test        | `pnpm test`                                                                                               |
-| Check       | `pnpm check`                                                                                              |
-| Preflight   | `pnpm preflight` / `preflight:main` — before commit / promote                                             |
-| Seed        | `pnpm seed:users` — admin@, admin2@, mod@, demo1/2/3@example.com / password123 (demo3: no org)            |
-| Quick login | Bottom bar under `/app` (`DevQuickLoginBar`); flag `PUBLIC_DEV_QUICK_LOGIN`                               |
-| DLN UI      | Method tab + compare configs; flag `PUBLIC_SHOW_DLN` (UI only; Edge/local still accept dln)               |
-| Orgs UI     | Sidebar, task attach, org trash, `/app/org`; flag `PUBLIC_SHOW_ORGS` (UI only; schema/RLS/seed orgs stay) |
-| Cloud seed  | `pnpm seed:users:cloud` — same users against linked RAP project                                           |
-| Local stack | `pnpm db:reset` — start + reset + seed + `db:fn:serve`; Edge: `db:fn:serve` / `db:fn:stop`                |
-| Installer   | `pnpm tauri:build` — NSIS + copy to `publish/` (portable + setup; local only)                             |
-| Runtime cfg | Tauri `appsettings.json` (app config dir); module `src/lib/runtime-config/`; UI `/connection` + settings  |
-| Status chip | `connectivity.svelte.ts` — API + Edge (+ web origin); bottom section in `AppSidebar`                      |
-| Edge        | `solve`, `run_mutations`, `admin-create-user`, `admin-users`, `session-revoke`                            |
-| Venue       | Web = cloud when online (fallback local); Tauri UI toggle                                                 |
+| Concern      | Path / command                                                                                                                        |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Dev          | `pnpm dev` :5400                                                                                                                      |
+| Test         | `pnpm test`                                                                                                                           |
+| Check        | `pnpm check`                                                                                                                          |
+| Preflight    | `pnpm preflight` / `preflight:main` — before commit / promote                                                                         |
+| Seed         | `pnpm seed:users` — admin@, admin2@, mod@, demo@ (fixed UUID offline demo), demo1/2/3@example.com / password123 (demo@/demo3: no org) |
+| Demo offline | `src/lib/demo/*`, `src/lib/db/demo-session.ts` — Tauri Auth fallback for `demo@`; bundled public templates                            |
+| Quick login  | Bottom bar under `/app` (`DevQuickLoginBar`); flag `PUBLIC_DEV_QUICK_LOGIN`                                                           |
+| DLN UI       | Method tab + compare configs; flag `PUBLIC_SHOW_DLN` (UI only; Edge/local still accept dln)                                           |
+| Orgs UI      | Sidebar, task attach, org trash, `/app/org`; flag `PUBLIC_SHOW_ORGS` (UI only; schema/RLS/seed orgs stay)                             |
+| Cloud seed   | `pnpm seed:users:cloud` — same users against linked RAP project                                                                       |
+| Local stack  | `pnpm db:reset` — start + reset + seed + `db:fn:serve`; Edge: `db:fn:serve` / `db:fn:stop`                                            |
+| Installer    | `pnpm tauri:build` — NSIS + copy to `publish/` (portable + setup; local only)                                                         |
+| Runtime cfg  | Tauri `appsettings.json` (app config dir); module `src/lib/runtime-config/`; UI `/connection` + settings                              |
+| Status chip  | `connectivity.svelte.ts` — API + Edge (+ web origin); bottom section in `AppSidebar`                                                  |
+| Edge         | `solve`, `run_mutations`, `admin-create-user`, `admin-users`, `session-revoke`                                                        |
+| Venue        | Web = cloud when online (fallback local); Tauri UI toggle                                                                             |
 
 ---
 

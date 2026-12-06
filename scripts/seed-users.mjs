@@ -6,12 +6,14 @@
  *   admin@example.com  — app_metadata.role=admin (no org)
  *   admin2@example.com — app_metadata.role=admin (no org; second admin for testing)
  *   mod@example.com    — app_metadata.role=mod (public catalog moderation)
+ *   demo@example.com   — user, no org; fixed UUID for Tauri offline demo Auth
  *   demo1@example.com  — org_owner of Demo Org
  *   demo2@example.com  — member of Demo Org
  *   demo3@example.com  — user, no organization_members row
  *
  * Note: switching from older @rap.local emails creates/updates these addresses;
  * existing cloud users under @rap.local are not removed (no db reset).
+ * Keep DEMO_ACCOUNT_* in sync with src/lib/demo/account.ts.
  */
 import { createClient } from '@supabase/supabase-js';
 import { readFileSync, existsSync } from 'node:fs';
@@ -138,10 +140,19 @@ const PUBLIC_CATALOG = [
   },
 ];
 
-async function ensureUser(email, role) {
+/** Must match src/lib/demo/account.ts */
+const DEMO_ACCOUNT_USER_ID = 'a0000000-0000-4000-8000-0000000000de';
+const DEMO_ACCOUNT_EMAIL = 'demo@example.com';
+
+async function ensureUser(email, role, fixedId) {
   const { data: list } = await admin.auth.admin.listUsers({ perPage: 200 });
   const existing = list?.users?.find((u) => u.email === email);
   if (existing) {
+    if (fixedId && existing.id !== fixedId) {
+      console.warn(
+        `warn ${email}: existing id ${existing.id} ≠ fixed ${fixedId}; offline demo IDB may not match until db reset`,
+      );
+    }
     await admin.auth.admin.updateUserById(existing.id, {
       password,
       app_metadata: { role },
@@ -153,13 +164,15 @@ async function ensureUser(email, role) {
     console.log('updated', email, existing.id);
     return existing.id;
   }
-  const { data, error } = await admin.auth.admin.createUser({
+  const payload = {
     email,
     password,
     email_confirm: true,
     app_metadata: { role },
     user_metadata: { display_name: email.split('@')[0] },
-  });
+  };
+  if (fixedId) payload.id = fixedId;
+  const { data, error } = await admin.auth.admin.createUser(payload);
   if (error) throw error;
   console.log('created', email, data.user.id);
   return data.user.id;
@@ -247,6 +260,7 @@ async function ensureTemplates() {
 const adminId = await ensureUser('admin@example.com', 'admin');
 const admin2Id = await ensureUser('admin2@example.com', 'admin');
 const modId = await ensureUser('mod@example.com', 'mod');
+const demoId = await ensureUser(DEMO_ACCOUNT_EMAIL, 'user', DEMO_ACCOUNT_USER_ID);
 const d1 = await ensureUser('demo1@example.com', 'user');
 const d2 = await ensureUser('demo2@example.com', 'user');
 const d3 = await ensureUser('demo3@example.com', 'user');
@@ -278,4 +292,4 @@ if (!orgId) {
   console.log('created Demo Org', orgId);
 }
 
-console.log('seed done', { adminId, admin2Id, modId, d1, d2, d3, orgId });
+console.log('seed done', { adminId, admin2Id, modId, demoId, d1, d2, d3, orgId });

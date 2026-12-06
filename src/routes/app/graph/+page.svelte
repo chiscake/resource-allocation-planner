@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
-  import { supabase } from '$lib/db/supabase';
+  import { getLocalUser } from '$lib/db/local-session';
   import { loadLineageGraphForUser } from '$lib/db/load-lineage-graph';
   import type { LineageGraph, LineageGraphNode } from '$lib/domain';
   import { t } from '$lib/i18n';
@@ -42,9 +42,7 @@
     loading = true;
     error = '';
     try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
+      const user = await getLocalUser();
       if (!user) {
         await goto('/login');
         return;

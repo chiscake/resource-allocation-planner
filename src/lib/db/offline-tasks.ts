@@ -163,8 +163,12 @@ export async function getCachedTask(id: string): Promise<CachedTaskRecord | null
   return rec ?? null;
 }
 
+export async function listCachedTaskRecords(): Promise<CachedTaskRecord[]> {
+  return getOfflineBackend().getAll<CachedTaskRecord>('tasks');
+}
+
 export async function listCachedTasks(): Promise<TaskListItem[]> {
-  const all = await getOfflineBackend().getAll<CachedTaskRecord>('tasks');
+  const all = await listCachedTaskRecords();
   return all
     .map((rec) => ({
       id: rec.id,
@@ -178,6 +182,34 @@ export async function listCachedTasks(): Promise<TaskListItem[]> {
       dirty: rec.dirty,
     }))
     .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime());
+}
+
+/** Resolve a root or child node from the offline task cache. */
+export async function findCachedNodeView(
+  id: string,
+): Promise<{ id: string; title: string; result: SolveResult | null; model: Model | null } | null> {
+  const direct = await getCachedTask(id);
+  if (direct) {
+    return {
+      id: direct.root.id,
+      title: direct.root.title,
+      result: direct.root.result,
+      model: direct.root.model,
+    };
+  }
+  const all = await listCachedTaskRecords();
+  for (const rec of all) {
+    const child = rec.children.find((c) => c.id === id);
+    if (child) {
+      return {
+        id: child.id,
+        title: child.title,
+        result: child.result,
+        model: child.model,
+      };
+    }
+  }
+  return null;
 }
 
 export async function setCachedTaskDirty(id: string, dirty: boolean): Promise<void> {

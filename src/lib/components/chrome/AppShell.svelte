@@ -6,8 +6,12 @@
   import type { User } from '@supabase/supabase-js';
   import { supabase } from '$lib/db/supabase';
   import { startDevicePresenceTracking } from '$lib/db/device-sessions';
+  import { clearDemoOfflineSession, isDemoOfflineSession } from '$lib/db/demo-session';
+  import { getLocalUser } from '$lib/db/local-session';
+  import { ensureBundledPublicTemplatesIfEmpty } from '$lib/db/offline-templates';
   import AppHeader from '$lib/components/chrome/AppHeader.svelte';
   import AppSidebar from '$lib/components/chrome/AppSidebar.svelte';
+  import DemoOfflineBanner from '$lib/components/chrome/DemoOfflineBanner.svelte';
   import DevQuickLoginBar from '$lib/components/chrome/DevQuickLoginBar.svelte';
   import NotificationsDrawer from '$lib/components/chrome/NotificationsDrawer.svelte';
   import { isDevQuickLoginEnabled } from '$lib/devQuickLogin';
@@ -24,6 +28,7 @@
   let isAdmin = $state(false);
   let isMod = $state(false);
   let signedIn = $state(false);
+  let demoOffline = $state(false);
 
   const showQuickLogin = isDevQuickLoginEnabled(env.PUBLIC_DEV_QUICK_LOGIN);
 
@@ -54,6 +59,7 @@
     signedIn = !!user;
     userEmail = user?.email ?? '';
     authUserId = user?.id ?? null;
+    demoOffline = isDemoOfflineSession() && !!user;
     const role = user?.app_metadata?.role;
     isAdmin = role === 'admin';
     isMod = role === 'mod';
@@ -66,6 +72,10 @@
 
     const metaName = metaDisplayName(user);
     userDisplayName = metaName;
+    if (demoOffline) {
+      userDisplayName = metaName || user.email?.split('@')[0] || '';
+      return;
+    }
     const uid = user.id;
     const { data: profile } = await supabase
       .from('profiles')
@@ -77,11 +87,15 @@
   }
 
   async function loadAuth() {
-    const { data } = await supabase.auth.getSession();
-    await applyUser(data.session?.user ?? null);
+    const user = await getLocalUser();
+    await applyUser(user);
+    if (isDemoOfflineSession()) {
+      void ensureBundledPublicTemplatesIfEmpty();
+    }
   }
 
   async function logout() {
+    clearDemoOfflineSession();
     await supabase.auth.signOut({ scope: 'local' });
     location.href = '/app';
   }
@@ -111,7 +125,12 @@
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      void applyUser(session?.user ?? null);
+      if (session?.user) {
+        clearDemoOfflineSession();
+        void applyUser(session.user);
+        return;
+      }
+      void loadAuth();
     });
     return () => {
       stopConnectivity();
@@ -130,6 +149,9 @@
 
 <div class={['flex h-dvh flex-col overflow-hidden bg-bg', showQuickLogin && 'pb-13']}>
   <AppHeader {userEmail} {userDisplayName} {userRole} onLogout={logout} />
+  {#if demoOffline}
+    <DemoOfflineBanner onOnlineAuth={loadAuth} />
+  {/if}
   <div class="relative flex min-h-0 flex-1 overflow-hidden">
     <AppSidebar {isAdmin} {isMod} {signedIn} />
 

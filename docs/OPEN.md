@@ -103,6 +103,11 @@ Single backlog of work **not** required for current shipped scope. Prefer editin
 - [ ] Lift AGENTS “no bump / no backward-compat” rule when user asks
 - [ ] Dual readers / compat migrations for old `model` shapes
 
+### Demo / offline (draft — pending human verify)
+
+- [ ] **Demo mode** — Tauri offline Auth for `demo@example.com` + bundled public templates + offline-Auth banner/retry; seed + DevQuickLogin; ACCESS Demo column filled (see PR). Do not tick until verified.
+- [ ] **Offline compare / graph** for all signed-in users (IDB views + local saved comparisons; lineage from cached trees). ACCESS footnote 11. Do not tick until verified.
+
 ### Product / UX polish
 
 - [ ] Cross-server data migration / export when changing Tauri runtime Supabase URL (today: sign-out + clear offline IDB; cloud data on the old server is left intact)
