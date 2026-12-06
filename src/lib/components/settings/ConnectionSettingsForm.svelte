@@ -7,7 +7,7 @@
     wipeKindForChange,
     type RuntimeConnectionConfig,
   } from '$lib/runtime-config';
-  import { probeSupabase, DEFAULT_NETWORK_TIMEOUT_MS } from '$lib/online';
+  import { probeSupabasePublishableKey, DEFAULT_NETWORK_TIMEOUT_MS } from '$lib/online';
   import { t } from '$lib/i18n';
   import Button from '$lib/components/ui/Button.svelte';
   import Input from '$lib/components/ui/Input.svelte';
@@ -67,11 +67,15 @@
     }
     testing = true;
     try {
-      const ok = await probeSupabase(draft.supabaseUrl, {
+      if (!draft.publishableKey) {
+        error = t('connectionKeyEmptyWarn');
+        return;
+      }
+      const result = await probeSupabasePublishableKey(draft.supabaseUrl, draft.publishableKey, {
         timeoutMs: DEFAULT_NETWORK_TIMEOUT_MS,
-        anonKey: draft.publishableKey || undefined,
       });
-      if (ok) info = t('connectionTestOk');
+      if (result === 'ok') info = t('connectionTestOk');
+      else if (result === 'invalid_key') error = t('connectionTestInvalidKey');
       else error = t('connectionTestFail');
     } finally {
       testing = false;
@@ -156,7 +160,7 @@
 
   <label class="flex flex-col gap-1.5">
     <span class="text-sm font-medium text-text">{t('connectionKeyLabel')}</span>
-    <Input bind:value={key} type="password" autocomplete="off" spellcheck={false} />
+    <Input bind:value={key} type="text" autocomplete="off" spellcheck={false} />
   </label>
 
   {#if emptyKey}

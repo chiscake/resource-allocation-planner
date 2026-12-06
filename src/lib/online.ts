@@ -112,6 +112,50 @@ export async function probeSupabase(
   });
 }
 
+export type PublishableKeyProbe = 'ok' | 'unreachable' | 'invalid_key';
+
+/**
+ * Stricter check for the connection form: detect wrong publishable/anon key.
+ * Uses Auth settings endpoint — valid key → HTTP response without "Invalid API key".
+ */
+export async function probeSupabasePublishableKey(
+  baseUrl: string,
+  anonKey: string,
+  opts?: { timeoutMs?: number; fetchImpl?: typeof fetch },
+): Promise<PublishableKeyProbe> {
+  const root = baseUrl.replace(/\/$/, '');
+  const key = anonKey.trim();
+  if (!root || !key) return 'invalid_key';
+  const timeoutMs = opts?.timeoutMs ?? DEFAULT_NETWORK_TIMEOUT_MS;
+  const doFetch = opts?.fetchImpl ?? fetch;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await doFetch(`${root}/auth/v1/settings`, {
+        method: 'GET',
+        signal: controller.signal,
+        headers: {
+          Accept: 'application/json',
+          apikey: key,
+          Authorization: `Bearer ${key}`,
+        },
+      });
+      const text = (await res.text()).toLowerCase();
+      if (text.includes('invalid api key') || text.includes('invalid authentication credentials')) {
+        return 'invalid_key';
+      }
+      // 401 with empty/other body can still mean bad JWT for this project.
+      if (res.status === 401) return 'invalid_key';
+      return 'ok';
+    } finally {
+      clearTimeout(timer);
+    }
+  } catch {
+    return 'unreachable';
+  }
+}
+
 /**
  * Supabase Edge Functions gateway (`/functions/v1/`). Any HTTP response = up.
  *

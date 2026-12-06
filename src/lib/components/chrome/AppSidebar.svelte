@@ -364,13 +364,27 @@
             <span class="sr-only">{probeStateLabel(connectivity.edgeReachable)}</span>
           </li>
           {#if !isTauri()}
+            {@const siteKey = siteStatusLabelKey()}
+            {@const siteHintKey =
+              siteKey === 'statusLineLocalSite'
+                ? 'statusLineLocalSiteHint'
+                : 'statusLineVercelHint'}
             <li class="flex items-center gap-2">
               <span
                 class="size-2 shrink-0 rounded-full {probeDotClass(connectivity.siteReachable)}"
                 title={probeStateLabel(connectivity.siteReachable)}
                 aria-hidden="true"
               ></span>
-              <span class="min-w-0 flex-1 truncate">{t(siteStatusLabelKey())}</span>
+              <span class="min-w-0 flex-1 truncate">{t(siteKey)}</span>
+              <button
+                type="button"
+                class="inline-flex size-4 shrink-0 cursor-help items-center justify-center rounded-full text-[11px] font-medium text-text-faint hover:bg-surface hover:text-text-muted"
+                title={t(siteHintKey)}
+                aria-label={t(siteHintKey)}
+                onclick={(e) => e.stopPropagation()}
+              >
+                ?
+              </button>
               <span class="sr-only">{probeStateLabel(connectivity.siteReachable)}</span>
             </li>
           {/if}

@@ -4,6 +4,7 @@ import {
   withTimeout,
   probeSupabase,
   probeSupabaseEdge,
+  probeSupabasePublishableKey,
   probeOrigin,
   isLocalWebOrigin,
   isLikelyNetworkFailure,
@@ -99,6 +100,28 @@ describe('probeSupabaseEdge / probeOrigin / isLocalWebOrigin', () => {
       signal: expect.any(AbortSignal),
       headers: undefined,
     });
+  });
+
+  it('detects invalid publishable key via auth settings', async () => {
+    const fetchImpl = vi.fn(
+      async () => new Response('{"message":"Invalid API key"}', { status: 401 }),
+    );
+    await expect(
+      probeSupabasePublishableKey('https://proj.supabase.co', 'bad-key', {
+        fetchImpl,
+        timeoutMs: 100,
+      }),
+    ).resolves.toBe('invalid_key');
+  });
+
+  it('accepts valid publishable key probe', async () => {
+    const fetchImpl = vi.fn(async () => new Response('{"external":{}}', { status: 200 }));
+    await expect(
+      probeSupabasePublishableKey('https://proj.supabase.co', 'good-key', {
+        fetchImpl,
+        timeoutMs: 100,
+      }),
+    ).resolves.toBe('ok');
   });
 
   it('probes site origin', async () => {
