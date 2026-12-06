@@ -22,7 +22,7 @@ export {
 } from './validate';
 export { configsEqual, wipeKindForChange } from './wipe';
 
-let current: RuntimeConnectionConfig = defaultConnectionConfig();
+let current: RuntimeConnectionConfig | null = null;
 let loaded = false;
 const listeners = new Set<(cfg: RuntimeConnectionConfig) => void>();
 
@@ -34,8 +34,16 @@ export function getBakedDefaults(): RuntimeConnectionConfig {
   };
 }
 
+function ensureCurrent(): RuntimeConnectionConfig {
+  if (!current) {
+    // Prefer Vite PUBLIC_* immediately so module-level supabase init is not empty.
+    current = getBakedDefaults();
+  }
+  return current;
+}
+
 export function getRuntimeConfig(): RuntimeConnectionConfig {
-  return { ...current };
+  return { ...ensureCurrent() };
 }
 
 export function isRuntimeConfigLoaded(): boolean {

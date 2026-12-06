@@ -5,8 +5,15 @@ import {
   type RuntimeConnectionConfig,
 } from '$lib/runtime-config';
 
+/**
+ * `@supabase/supabase-js` throws if key is `''`. Empty publishable key is allowed
+ * in our UI (guest/offline), so substitute a non-secret placeholder until a real key is set.
+ */
+const EMPTY_KEY_PLACEHOLDER = 'rap-missing-publishable-key';
+
 function createFromConfig(cfg: RuntimeConnectionConfig): SupabaseClient {
-  return createClient(cfg.supabaseUrl, cfg.publishableKey, {
+  const key = cfg.publishableKey.trim() || EMPTY_KEY_PLACEHOLDER;
+  return createClient(cfg.supabaseUrl, key, {
     auth: {
       persistSession: true,
       autoRefreshToken: true,
