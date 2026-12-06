@@ -47,9 +47,12 @@
     networkFailureMessage,
     withTimeout,
   } from '$lib/online';
+  import { getLocalUser } from '$lib/db/local-session';
   import {
     getCachedTask,
     putCachedTask,
+    resolveOfflineShareAccess,
+    type CachedShareState,
     type CachedSolveNode,
     type CachedTaskRecord,
   } from '$lib/db/offline-tasks';
@@ -301,6 +304,18 @@
     };
   }
 
+  function currentShareState(): CachedShareState {
+    return {
+      hasActiveShare,
+      shareUrl,
+      shareGrants: shareGrants.map((g) => ({
+        id: g.id,
+        grantee_id: g.grantee_id,
+        label: g.label,
+      })),
+    };
+  }
+
   async function writeTaskCache(dirty: boolean) {
     if (!node) return;
     await putCachedTask({
@@ -309,7 +324,18 @@
       root: toCachedNode(node),
       children: children.map(toCachedNode),
       dirty,
+      shareState: currentShareState(),
     });
+  }
+
+  /** Apply cached share/soft-lock; use real local session as viewer (never cache owner). */
+  async function applyCachedShareAccess(cached: CachedTaskRecord) {
+    const local = await getLocalUser();
+    viewerId = local?.id ?? null;
+    const access = resolveOfflineShareAccess(cached);
+    hasActiveShare = access.hasActiveShare;
+    shareUrl = access.shareUrl;
+    shareGrants = access.shareGrants;
   }
 
   function applyLoadedTree(root: NodeRow, kids: NodeRow[], opts?: { preserveSession?: boolean }) {
@@ -357,10 +383,7 @@
         }
         if (cached) {
           applyFromCacheRecord(cached);
-          viewerId = cached.root.owner_id;
-          shareUrl = '';
-          shareGrants = [];
-          hasActiveShare = false;
+          await applyCachedShareAccess(cached);
           return;
         }
         error = t('taskLoadOffline');
@@ -375,7 +398,7 @@
       if (authErr && isLikelyNetworkFailure(authErr)) {
         if (cached && !preserveSession) {
           applyFromCacheRecord(cached);
-          viewerId = cached.root.owner_id;
+          await applyCachedShareAccess(cached);
           return;
         }
         error = preserveSession ? t('taskSolveSaveOffline') : t('taskLoadOffline');
@@ -391,6 +414,7 @@
         if (e1 && isLikelyNetworkFailure(e1)) {
           if (cached && !preserveSession) {
             applyFromCacheRecord(cached);
+            await applyCachedShareAccess(cached);
             return;
           }
           error = preserveSession ? t('taskSolveSaveOffline') : t('taskLoadOffline');
@@ -414,6 +438,7 @@
       if (kidsErr && isLikelyNetworkFailure(kidsErr)) {
         if (cached && !preserveSession) {
           applyFromCacheRecord(cached);
+          await applyCachedShareAccess(cached);
           return;
         }
         error = preserveSession ? t('taskSolveSaveOffline') : t('taskLoadOffline');
@@ -429,7 +454,10 @@
         pendingConflictCache = cached;
         conflictOpen = true;
         // Keep showing previous UI until the user chooses; hydrate cache if empty.
-        if (!node) applyFromCacheRecord(cached);
+        if (!node) {
+          applyFromCacheRecord(cached);
+          await applyCachedShareAccess(cached);
+        }
         return;
       }
 
@@ -439,9 +467,9 @@
         activeWhatIfGeneration = node.active_what_if_generation ?? null;
       } else {
         applyLoadedTree(rootRow, kidRows);
-        await writeTaskCache(false);
       }
 
+      // Refresh share before caching so offline soft-lock matches online.
       if (viewerId && node && node.owner_id === viewerId) {
         await refreshShareState();
       } else {
@@ -449,9 +477,13 @@
         shareGrants = [];
         hasActiveShare = false;
       }
+      if (!preserveSession) {
+        await writeTaskCache(false);
+      }
     } catch (e) {
       if (cached && !preserveSession) {
         applyFromCacheRecord(cached);
+        await applyCachedShareAccess(cached);
         return;
       }
       error = networkFailureMessage(
@@ -463,7 +495,10 @@
   }
 
   async function resolveConflictKeepLocal() {
-    if (pendingConflictCache) applyFromCacheRecord(pendingConflictCache);
+    if (pendingConflictCache) {
+      applyFromCacheRecord(pendingConflictCache);
+      await applyCachedShareAccess(pendingConflictCache);
+    }
     pendingServerLoad = null;
     pendingConflictCache = null;
   }
@@ -471,12 +506,16 @@
   async function resolveConflictTakeServer() {
     if (!pendingServerLoad) return;
     applyLoadedTree(pendingServerLoad.root, pendingServerLoad.kids);
+    if (viewerId && node && node.owner_id === viewerId) {
+      await refreshShareState();
+    } else {
+      shareUrl = '';
+      shareGrants = [];
+      hasActiveShare = false;
+    }
     await writeTaskCache(false);
     pendingServerLoad = null;
     pendingConflictCache = null;
-    if (viewerId && node && node.owner_id === viewerId) {
-      await refreshShareState();
-    }
   }
 
   afterNavigate(() => {
@@ -877,6 +916,7 @@
     shareUrl = '';
     shareGrants = [];
     hasActiveShare = false;
+    await writeTaskCache(false);
   }
 
   function requestSoftDelete() {
@@ -951,6 +991,7 @@
     });
     shareUrl = `${location.origin}/share/${tok}`;
     hasActiveShare = true;
+    await writeTaskCache(false);
   }
 
   async function revokeShare() {
@@ -967,7 +1008,7 @@
       entity_id: node.id,
       org_id: node.org_id,
     });
-    await refreshShareState();
+    await refreshShareStateAndCache();
     shareMsg = t('shareRevoked');
   }
 
@@ -985,7 +1026,7 @@
       entity_id: node.id,
       org_id: node.org_id,
     });
-    await refreshShareState();
+    await refreshShareStateAndCache();
     shareMsg = t('accessClosed');
   }
 
@@ -1128,6 +1169,12 @@
     shareUrl = links?.[0] ? `${location.origin}/share/${links[0].token}` : '';
   }
 
+  /** Online share mutation → refresh UI state and persist soft-lock into IDB. */
+  async function refreshShareStateAndCache() {
+    await refreshShareState();
+    await writeTaskCache(false);
+  }
+
   async function grantToEmail() {
     if (!node || !grantEmail.trim()) return;
     shareMsg = '';
@@ -1162,7 +1209,7 @@
       return;
     }
     grantEmail = '';
-    await refreshShareState();
+    await refreshShareStateAndCache();
     toast.success(t('shareGranted'));
   }
 

@@ -24,6 +24,23 @@ export type CachedSolveNode = {
   created_at?: string | null;
 };
 
+/** Grant row subset cached for owner share UI offline. */
+export type CachedShareGrant = {
+  id: string;
+  grantee_id: string;
+  label: string;
+};
+
+/**
+ * Share / soft-lock snapshot from the last online refresh.
+ * Missing on a record means legacy IDB → fail closed to read-only offline.
+ */
+export type CachedShareState = {
+  hasActiveShare: boolean;
+  shareUrl: string;
+  shareGrants: CachedShareGrant[];
+};
+
 export type CachedTaskRecord = {
   id: string;
   title: string;
@@ -32,7 +49,43 @@ export type CachedTaskRecord = {
   dirty: boolean;
   cachedAt: string;
   lastAccessAt: string;
+  /** Present when share/lock was known at cache write. Absent = legacy → fail closed. */
+  shareState?: CachedShareState;
 };
+
+export type OfflineShareAccess = {
+  hasActiveShare: boolean;
+  shareUrl: string;
+  shareGrants: CachedShareGrant[];
+  /** True when shareState was missing and lock was forced. */
+  failClosed: boolean;
+};
+
+/**
+ * Resolve share/soft-lock for offline open.
+ * Unknown/legacy `shareState` → fail closed (treat as locked) until revalidated online.
+ * Caller must set `viewerId` from the real local session (never from `root.owner_id`).
+ */
+export function resolveOfflineShareAccess(record: CachedTaskRecord): OfflineShareAccess {
+  if (record.shareState == null) {
+    return {
+      hasActiveShare: true,
+      shareUrl: '',
+      shareGrants: [],
+      failClosed: true,
+    };
+  }
+  return {
+    hasActiveShare: Boolean(record.shareState.hasActiveShare),
+    shareUrl: record.shareState.shareUrl ?? '',
+    shareGrants: Array.isArray(record.shareState.shareGrants) ? record.shareState.shareGrants : [],
+    failClosed: false,
+  };
+}
+
+export function emptyShareState(): CachedShareState {
+  return { hasActiveShare: false, shareUrl: '', shareGrants: [] };
+}
 
 export type TaskListItem = {
   id: string;
@@ -72,9 +125,11 @@ async function enforceLru(): Promise<void> {
 }
 
 export async function putCachedTask(
-  input: Omit<CachedTaskRecord, 'cachedAt' | 'lastAccessAt'> & {
+  input: Omit<CachedTaskRecord, 'cachedAt' | 'lastAccessAt' | 'shareState'> & {
     cachedAt?: string;
     lastAccessAt?: string;
+    /** When omitted, previous `shareState` is preserved (if any). Pass explicitly to set/clear. */
+    shareState?: CachedShareState;
   },
 ): Promise<CachedTaskRecord> {
   const now = new Date().toISOString();
@@ -87,6 +142,7 @@ export async function putCachedTask(
     dirty: input.dirty,
     cachedAt: input.cachedAt ?? prev?.cachedAt ?? now,
     lastAccessAt: input.lastAccessAt ?? now,
+    shareState: 'shareState' in input ? input.shareState : prev?.shareState,
   };
   await getOfflineBackend().put('tasks', record.id, record);
   await enforceLru();
