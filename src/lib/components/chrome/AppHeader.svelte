@@ -1,22 +1,33 @@
 <script lang="ts">
   import { Menu, Bell, LogOut, LogIn, Settings } from '@lucide/svelte';
   import { page } from '$app/state';
+  import { DEMO_ACCOUNT_EMAIL, DEMO_ACCOUNT_PASSWORD } from '$lib/demo/account';
+  import { clearDemoOfflineSession } from '$lib/db/demo-session';
+  import { supabase } from '$lib/db/supabase';
   import { t } from '$lib/i18n';
   import Badge from '$lib/components/ui/Badge.svelte';
   import AppIcon from '$lib/components/ui/AppIcon.svelte';
   import { chrome, toggleNav, openNotifications } from '$lib/chrome/chrome.svelte';
+  import { toast } from 'svelte-sonner';
 
   let {
     userEmail = '',
     userDisplayName = '',
     userRole = null,
+    demoOffline = false,
     onLogout,
+    onDemoOnlineAuth,
   }: {
     userEmail?: string;
     userDisplayName?: string;
     userRole?: 'admin' | 'mod' | 'user' | null;
+    demoOffline?: boolean;
     onLogout?: () => void;
+    /** After successful online Auth from the offline-demo badge. */
+    onDemoOnlineAuth?: () => void | Promise<void>;
   } = $props();
+
+  let demoRetryBusy = $state(false);
 
   const unreadLabel = $derived(
     chrome.unread > 99 ? '99+' : chrome.unread > 0 ? String(chrome.unread) : '',
@@ -47,6 +58,26 @@
     }
     return null;
   });
+
+  async function retryDemoOnline() {
+    if (demoRetryBusy) return;
+    demoRetryBusy = true;
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: DEMO_ACCOUNT_EMAIL,
+        password: DEMO_ACCOUNT_PASSWORD,
+      });
+      if (error || !data.user) {
+        toast.error(t('demoOfflineRetryFailed'));
+        return;
+      }
+      clearDemoOfflineSession();
+      toast.success(t('demoOfflineRetryOk'));
+      await onDemoOnlineAuth?.();
+    } finally {
+      demoRetryBusy = false;
+    }
+  }
 </script>
 
 <header
@@ -84,6 +115,21 @@
   {/if}
 
   <div class="ml-auto flex items-center gap-1">
+    {#if demoOffline}
+      <button
+        type="button"
+        class="inline-flex shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+        title={t('demoOfflineBadgeTitle')}
+        aria-label={t('demoOfflineBadgeTitle')}
+        disabled={demoRetryBusy}
+        onclick={() => void retryDemoOnline()}
+      >
+        <Badge variant="warning" class={demoRetryBusy ? 'opacity-70' : ''}>
+          {demoRetryBusy ? t('demoOfflineRetryBusy') : t('demoOfflineBadge')}
+        </Badge>
+      </button>
+    {/if}
+
     <button
       id="chrome-notifications-trigger"
       type="button"

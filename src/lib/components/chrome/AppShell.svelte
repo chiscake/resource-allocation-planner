@@ -11,7 +11,6 @@
   import { ensureBundledPublicTemplatesIfEmpty } from '$lib/db/offline-templates';
   import AppHeader from '$lib/components/chrome/AppHeader.svelte';
   import AppSidebar from '$lib/components/chrome/AppSidebar.svelte';
-  import DemoOfflineBanner from '$lib/components/chrome/DemoOfflineBanner.svelte';
   import DevQuickLoginBar from '$lib/components/chrome/DevQuickLoginBar.svelte';
   import NotificationsDrawer from '$lib/components/chrome/NotificationsDrawer.svelte';
   import { isDevQuickLoginEnabled } from '$lib/devQuickLogin';
@@ -148,10 +147,14 @@
 </script>
 
 <div class={['flex h-dvh flex-col overflow-hidden bg-bg', showQuickLogin && 'pb-13']}>
-  <AppHeader {userEmail} {userDisplayName} {userRole} onLogout={logout} />
-  {#if demoOffline}
-    <DemoOfflineBanner onOnlineAuth={loadAuth} />
-  {/if}
+  <AppHeader
+    {userEmail}
+    {userDisplayName}
+    {userRole}
+    {demoOffline}
+    onLogout={logout}
+    onDemoOnlineAuth={loadAuth}
+  />
   <div class="relative flex min-h-0 flex-1 overflow-hidden">
     <AppSidebar {isAdmin} {isMod} {signedIn} />
 
