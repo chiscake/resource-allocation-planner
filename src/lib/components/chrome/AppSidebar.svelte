@@ -334,15 +334,15 @@
               aria-hidden="true"
             ></span>
             <span class="min-w-0 flex-1 truncate">{t('statusLineApi')}</span>
-            <span
+            <button
+              type="button"
               class="inline-flex size-4 shrink-0 cursor-help items-center justify-center rounded-full text-[11px] font-medium text-text-faint hover:bg-surface hover:text-text-muted"
               title={t('statusLineApiHint')}
               aria-label={t('statusLineApiHint')}
-              role="img"
               onclick={(e) => e.stopPropagation()}
             >
               ?
-            </span>
+            </button>
             <span class="sr-only">{probeStateLabel(connectivity.apiReachable)}</span>
           </li>
           <li class="flex items-center gap-2">
@@ -352,15 +352,15 @@
               aria-hidden="true"
             ></span>
             <span class="min-w-0 flex-1 truncate">{t('statusLineEdge')}</span>
-            <span
+            <button
+              type="button"
               class="inline-flex size-4 shrink-0 cursor-help items-center justify-center rounded-full text-[11px] font-medium text-text-faint hover:bg-surface hover:text-text-muted"
               title={t('statusLineEdgeHint')}
               aria-label={t('statusLineEdgeHint')}
-              role="img"
               onclick={(e) => e.stopPropagation()}
             >
               ?
-            </span>
+            </button>
             <span class="sr-only">{probeStateLabel(connectivity.edgeReachable)}</span>
           </li>
           {#if !isTauri()}
