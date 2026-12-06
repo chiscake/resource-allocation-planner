@@ -3,6 +3,7 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { supabase } from '$lib/db/supabase';
+  import { getLocalUser } from '$lib/db/local-session';
   import { t } from '$lib/i18n';
   import type { Model, SolveResult } from '$lib/domain';
   import { formatCompareIds, nodeIdsEqual, parseCompareIds } from '$lib/domain';
@@ -35,6 +36,8 @@
   let autoPickerFor = $state('');
   let confirmOpen = $state(false);
   let pendingHardDeleteId = $state<string | null>(null);
+  /** null until local session check finishes; false = unsigned (redirecting). */
+  let hasSession = $state<boolean | null>(null);
 
   const primary = $derived(views[0] ?? null);
 
@@ -171,10 +174,18 @@
 
   onMount(async () => {
     roundPlan = getRoundPlanPreference();
+    const user = await getLocalUser();
+    if (!user) {
+      hasSession = false;
+      await goto('/login');
+      return;
+    }
+    hasSession = true;
     await loadSaved();
   });
 
   $effect(() => {
+    if (hasSession !== true) return;
     const fromUrl = parseCompareIds(page.url.searchParams.get('ids'));
     const current = formatCompareIds(selectedIds);
     const next = formatCompareIds(fromUrl);
@@ -205,87 +216,93 @@
   }
 </script>
 
-<section class="space-y-6">
-  <div class="mx-auto max-w-5xl space-y-6">
-    <PageHeader title={t('compare')} description={t('compareHint')}>
-      {#snippet actions()}
-        <Button onclick={() => (pickerOpen = true)}>{t('comparePickTasks')}</Button>
-      {/snippet}
-    </PageHeader>
+{#if hasSession !== true}
+  <section class="mx-auto max-w-5xl">
+    <p class="text-sm text-text-muted">{t('noSession')}</p>
+  </section>
+{:else}
+  <section class="space-y-6">
+    <div class="mx-auto max-w-5xl space-y-6">
+      <PageHeader title={t('compare')} description={t('compareHint')}>
+        {#snippet actions()}
+          <Button onclick={() => (pickerOpen = true)}>{t('comparePickTasks')}</Button>
+        {/snippet}
+      </PageHeader>
 
-    <ComparePickerModal
-      bind:open={pickerOpen}
-      initialIds={selectedIds}
-      onconfirm={(ids) => void applyIds(ids)}
-    />
+      <ComparePickerModal
+        bind:open={pickerOpen}
+        initialIds={selectedIds}
+        onconfirm={(ids) => void applyIds(ids)}
+      />
 
-    {#if loading}
-      <p class="text-sm text-text-muted">{t('compareLoading')}</p>
-    {:else if views.length}
-      <RoundPlanToggle bind:roundPlan />
-    {:else}
-      <EmptyState title={t('compareEmpty')} description={t('compareEmptyHint')} />
-    {/if}
-  </div>
-
-  {#if !loading && views.length}
-    <!-- Full main width (cancel page padding); cards keep ~½ of max-w-5xl. -->
-    <div class="-mx-6 overflow-x-auto px-6 pb-2">
-      <div class="flex w-max gap-4">
-        {#each views as side, i (side.id)}
-          <div class="w-126 max-w-[calc(100vw-3rem)] shrink-0">
-            <CompareTaskCard
-              title={side.title}
-              model={side.model}
-              result={side.result}
-              {roundPlan}
-              isPrimary={i === 0}
-              primaryModel={primary?.model ?? null}
-              primaryResult={primary?.result ?? null}
-              onRemove={() => void removeCard(side.id)}
-            />
-          </div>
-        {/each}
-      </div>
+      {#if loading}
+        <p class="text-sm text-text-muted">{t('compareLoading')}</p>
+      {:else if views.length}
+        <RoundPlanToggle bind:roundPlan />
+      {:else}
+        <EmptyState title={t('compareEmpty')} description={t('compareEmptyHint')} />
+      {/if}
     </div>
-  {/if}
 
-  <div class="mx-auto max-w-5xl">
-    <h2 class="mb-3 text-lg font-medium">{t('compareSaved')}</h2>
-    {#if saved.length === 0}
-      <EmptyState title={t('compareEmpty')} description={t('compareEmptyHint')} />
-    {:else}
-      <ul class="space-y-2">
-        {#each saved as s (s.id)}
-          <Card padding={false} class="flex items-center justify-between gap-3 px-4 py-3">
-            <button
-              type="button"
-              class="text-left text-sm text-brand hover:underline"
-              onclick={() => void reopen(s.node_ids)}
-            >
-              {savedLabel(s)}
-            </button>
-            <Button
-              variant="ghost"
-              class="text-danger-text!"
-              onclick={() => requestHardDelete(s.id)}
-            >
-              {t('hardDelete')}
-            </Button>
-          </Card>
-        {/each}
-      </ul>
+    {#if !loading && views.length}
+      <!-- Full main width (cancel page padding); cards keep ~½ of max-w-5xl. -->
+      <div class="-mx-6 overflow-x-auto px-6 pb-2">
+        <div class="flex w-max gap-4">
+          {#each views as side, i (side.id)}
+            <div class="w-126 max-w-[calc(100vw-3rem)] shrink-0">
+              <CompareTaskCard
+                title={side.title}
+                model={side.model}
+                result={side.result}
+                {roundPlan}
+                isPrimary={i === 0}
+                primaryModel={primary?.model ?? null}
+                primaryResult={primary?.result ?? null}
+                onRemove={() => void removeCard(side.id)}
+              />
+            </div>
+          {/each}
+        </div>
+      </div>
     {/if}
-  </div>
-</section>
 
-<ConfirmModal
-  bind:open={confirmOpen}
-  title={t('confirmDeleteCompareTitle')}
-  body={t('confirmDeleteCompareBody')}
-  confirmLabel={t('hardDelete')}
-  onconfirm={hardDelete}
-  oncancel={() => {
-    pendingHardDeleteId = null;
-  }}
-/>
+    <div class="mx-auto max-w-5xl">
+      <h2 class="mb-3 text-lg font-medium">{t('compareSaved')}</h2>
+      {#if saved.length === 0}
+        <EmptyState title={t('compareEmpty')} description={t('compareEmptyHint')} />
+      {:else}
+        <ul class="space-y-2">
+          {#each saved as s (s.id)}
+            <Card padding={false} class="flex items-center justify-between gap-3 px-4 py-3">
+              <button
+                type="button"
+                class="text-left text-sm text-brand hover:underline"
+                onclick={() => void reopen(s.node_ids)}
+              >
+                {savedLabel(s)}
+              </button>
+              <Button
+                variant="ghost"
+                class="text-danger-text!"
+                onclick={() => requestHardDelete(s.id)}
+              >
+                {t('hardDelete')}
+              </Button>
+            </Card>
+          {/each}
+        </ul>
+      {/if}
+    </div>
+  </section>
+
+  <ConfirmModal
+    bind:open={confirmOpen}
+    title={t('confirmDeleteCompareTitle')}
+    body={t('confirmDeleteCompareBody')}
+    confirmLabel={t('hardDelete')}
+    onconfirm={hardDelete}
+    oncancel={() => {
+      pendingHardDeleteId = null;
+    }}
+  />
+{/if}

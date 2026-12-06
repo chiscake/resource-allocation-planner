@@ -5,7 +5,7 @@ import { supabase } from '$lib/db/supabase';
 import { clearGuest, saveGuestModel } from '$lib/db/guest';
 import { getLocalUser } from '$lib/db/local-session';
 import { findCachedTemplateRow, upsertPersonalTemplateCache } from '$lib/db/offline-templates';
-import { putCachedTask, type CachedSolveNode } from '$lib/db/offline-tasks';
+import { emptyShareState, putCachedTask, type CachedSolveNode } from '$lib/db/offline-tasks';
 import { recordPublicTemplateUse } from '$lib/db/template-uses';
 import { blankTaskDraft, clearTaskDraft, saveTaskDraft, type TaskDraft } from '$lib/db/task-draft';
 import { isAppOffline } from '$lib/connectivity.svelte';
@@ -70,6 +70,7 @@ async function createSolveNodeOfflineLocal(
     root,
     children: [],
     dirty: true,
+    shareState: emptyShareState(),
   });
   return { id };
 }

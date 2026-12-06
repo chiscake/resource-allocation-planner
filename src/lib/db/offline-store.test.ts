@@ -17,6 +17,8 @@ import {
   listCachedTasks,
   setCachedTaskDirty,
   trimTaskLru,
+  resolveOfflineShareAccess,
+  emptyShareState,
   OFFLINE_TASK_LRU_MAX,
   type CachedSolveNode,
   type CachedTaskRecord,
@@ -177,5 +179,90 @@ describe('cached tasks', () => {
     const rec = await getCachedTask('n1');
     expect(rec?.children).toHaveLength(1);
     expect(rec?.children[0].what_if_generation).toBe(1);
+  });
+
+  it('round-trips share / soft-lock metadata', async () => {
+    await putCachedTask({
+      id: 'shared-1',
+      title: 'Shared',
+      root: rootNode('shared-1', 'Shared'),
+      children: [],
+      dirty: false,
+      shareState: {
+        hasActiveShare: true,
+        shareUrl: 'https://example.test/share/tok',
+        shareGrants: [{ id: 'g1', grantee_id: 'user-2', label: 'Alice' }],
+      },
+    });
+    const rec = await getCachedTask('shared-1');
+    expect(rec?.shareState?.hasActiveShare).toBe(true);
+    expect(rec?.shareState?.shareUrl).toContain('/share/tok');
+    expect(rec?.shareState?.shareGrants).toEqual([
+      { id: 'g1', grantee_id: 'user-2', label: 'Alice' },
+    ]);
+    const access = resolveOfflineShareAccess(rec!);
+    expect(access.failClosed).toBe(false);
+    expect(access.hasActiveShare).toBe(true);
+    expect(access.shareGrants).toHaveLength(1);
+  });
+
+  it('preserves shareState across dirty-only updates', async () => {
+    await putCachedTask({
+      id: 'n-lock',
+      title: 'Locked',
+      root: rootNode('n-lock', 'Locked'),
+      children: [],
+      dirty: false,
+      shareState: {
+        hasActiveShare: true,
+        shareUrl: '',
+        shareGrants: [],
+      },
+    });
+    await setCachedTaskDirty('n-lock', true);
+    await putCachedTask({
+      id: 'n-lock',
+      title: 'Locked',
+      root: rootNode('n-lock', 'Locked'),
+      children: [],
+      dirty: true,
+      // shareState omitted → previous lock must stick
+    });
+    const rec = await getCachedTask('n-lock');
+    expect(rec?.dirty).toBe(true);
+    expect(rec?.shareState?.hasActiveShare).toBe(true);
+  });
+
+  it('fail-closes legacy records without shareState to read-only', () => {
+    const legacy: CachedTaskRecord = {
+      id: 'legacy',
+      title: 'Old',
+      root: rootNode('legacy', 'Old'),
+      children: [],
+      dirty: false,
+      cachedAt: '2020-01-01T00:00:00Z',
+      lastAccessAt: '2020-01-01T00:00:00Z',
+      // no shareState
+    };
+    const access = resolveOfflineShareAccess(legacy);
+    expect(access.failClosed).toBe(true);
+    expect(access.hasActiveShare).toBe(true);
+    expect(access.shareUrl).toBe('');
+    expect(access.shareGrants).toEqual([]);
+  });
+
+  it('treats emptyShareState as unlocked owner cache', () => {
+    const access = resolveOfflineShareAccess({
+      id: 'fresh',
+      title: 'Fresh',
+      root: rootNode('fresh', 'Fresh'),
+      children: [],
+      dirty: false,
+      cachedAt: '2026-01-01T00:00:00Z',
+      lastAccessAt: '2026-01-01T00:00:00Z',
+      shareState: emptyShareState(),
+    });
+    expect(access.failClosed).toBe(false);
+    expect(access.hasActiveShare).toBe(false);
   });
 });
