@@ -2,7 +2,11 @@
   import { onMount } from 'svelte';
   import { supabase } from '$lib/db/supabase';
   import { softDeleteSolveNode, restoreSolveNode } from '$lib/db/soft-delete';
-  import { listCachedTasks } from '$lib/db/offline-tasks';
+  import {
+    deleteCachedTask,
+    listCachedTasks,
+    mergeCloudTasksWithDirtyLocal,
+  } from '$lib/db/offline-tasks';
   import { getLocalUser } from '$lib/db/local-session';
   import type { Model } from '$lib/domain';
   import { t } from '$lib/i18n';
@@ -34,6 +38,7 @@
     org_visibility: string | null;
     model: Model | null;
     dirty?: boolean;
+    localOnly?: boolean;
   };
 
   let rows = $state<Row[]>([]);
@@ -69,11 +74,12 @@
       org_visibility: c.org_visibility,
       model: c.model,
       dirty: c.dirty,
+      localOnly: c.dirty,
     }));
   }
 
-  async function showCache() {
-    const cached = await listCachedTasks();
+  async function showCache(ownerId?: string) {
+    const cached = await listCachedTasks(ownerId);
     if (cached.length) {
       rows = rowsFromCache(cached);
       fromCache = true;
@@ -82,14 +88,14 @@
 
   async function load() {
     msg = '';
-    await showCache();
     refreshing = true;
     try {
       if (isOnline()) {
         await refreshConnectivityProbe();
       }
       if (isAppOffline()) {
-        if (!rows.length) await showCache();
+        const user = await getLocalUser();
+        await showCache(user?.id);
         fromCache = true;
         msg = t('tasksOfflineCachedHint');
         return;
@@ -113,7 +119,7 @@
       );
       if (error) {
         if (isLikelyNetworkFailure(error)) {
-          if (!rows.length) await showCache();
+          await showCache(user.id);
           fromCache = true;
           msg = t('tasksOfflineCachedHint');
         } else {
@@ -123,13 +129,14 @@
         return;
       }
       const cloud = (data ?? []) as Row[];
-      const dirtyMap = new Map((await listCachedTasks()).map((c) => [c.id, c.dirty]));
-      rows = cloud.map((r) => ({ ...r, dirty: dirtyMap.get(r.id) ?? false }));
+      const cached = await listCachedTasks(user.id);
+      rows = mergeCloudTasksWithDirtyLocal(cloud, cached);
       fromCache = false;
       msg = '';
     } catch (e) {
       if (isLikelyNetworkFailure(e)) {
-        if (!rows.length) await showCache();
+        const user = await getLocalUser();
+        await showCache(user?.id);
         fromCache = true;
         msg = t('tasksOfflineCachedHint');
       } else {
@@ -148,6 +155,12 @@
   async function deleteCard() {
     if (!pendingDelete) return;
     const row = pendingDelete;
+    if (row.localOnly) {
+      await deleteCachedTask(row.id);
+      rows = rows.filter((r) => r.id !== row.id);
+      pendingDelete = null;
+      return;
+    }
     await optimisticDeleteWithUndo({
       item: row,
       removeOptimistic: () => {
@@ -206,7 +219,7 @@
         model={r.model}
         favorite={r.is_favorite}
         unsynced={Boolean(r.dirty)}
-        onDelete={fromCache ? undefined : () => requestDelete(r)}
+        onDelete={fromCache && !r.localOnly ? undefined : () => requestDelete(r)}
       />
     {/snippet}
   </ScenarioCardGrid>

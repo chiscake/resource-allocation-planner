@@ -97,6 +97,9 @@ export type TaskListItem = {
   org_visibility: string | null;
   model: Model | null;
   dirty: boolean;
+  owner_id: string;
+  /** Present only after merge with cloud: row exists in IDB but not in the cloud snapshot. */
+  localOnly?: boolean;
 };
 
 /** Pure LRU trim — exported for unit tests. */
@@ -167,9 +170,10 @@ export async function listCachedTaskRecords(): Promise<CachedTaskRecord[]> {
   return getOfflineBackend().getAll<CachedTaskRecord>('tasks');
 }
 
-export async function listCachedTasks(): Promise<TaskListItem[]> {
+export async function listCachedTasks(ownerId?: string): Promise<TaskListItem[]> {
   const all = await listCachedTaskRecords();
   return all
+    .filter((rec) => (ownerId ? rec.root.owner_id === ownerId : true))
     .map((rec) => ({
       id: rec.id,
       title: rec.title,
@@ -180,8 +184,56 @@ export async function listCachedTasks(): Promise<TaskListItem[]> {
       org_visibility: rec.root.org_visibility,
       model: rec.root.model,
       dirty: rec.dirty,
+      owner_id: rec.root.owner_id,
     }))
     .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime());
+}
+
+type CloudTaskRow = {
+  id: string;
+  title: string;
+  updated_at: string;
+  created_at?: string;
+  is_favorite: boolean;
+  org_id: string | null;
+  org_visibility: string | null;
+  model: Model | null;
+};
+
+/**
+ * Online list = cloud roots + dirty IDB roots missing from cloud (open/Retry still possible).
+ * Matching ids pick up a dirty badge from cache.
+ */
+export function mergeCloudTasksWithDirtyLocal(
+  cloud: CloudTaskRow[],
+  cached: TaskListItem[],
+): Array<CloudTaskRow & { dirty: boolean; localOnly: boolean; owner_id?: string }> {
+  const byId = new Map(cached.map((c) => [c.id, c]));
+  const cloudIds = new Set(cloud.map((r) => r.id));
+  const merged: Array<CloudTaskRow & { dirty: boolean; localOnly: boolean; owner_id?: string }> =
+    cloud.map((r) => ({
+      ...r,
+      dirty: byId.get(r.id)?.dirty ?? false,
+      localOnly: false,
+      owner_id: byId.get(r.id)?.owner_id,
+    }));
+  for (const c of cached) {
+    if (!c.dirty || cloudIds.has(c.id)) continue;
+    merged.push({
+      id: c.id,
+      title: c.title,
+      updated_at: c.updated_at,
+      created_at: c.created_at,
+      is_favorite: c.is_favorite,
+      org_id: c.org_id,
+      org_visibility: c.org_visibility as CloudTaskRow['org_visibility'],
+      model: c.model,
+      dirty: true,
+      localOnly: true,
+      owner_id: c.owner_id,
+    });
+  }
+  return merged.sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime());
 }
 
 /** Resolve a root or child node from the offline task cache. */
