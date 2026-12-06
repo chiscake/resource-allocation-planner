@@ -48,6 +48,33 @@
 
   const primary = $derived(views[0] ?? null);
 
+  /** Keep newest row per ordered node_ids; drop older twins from UI (and cloud/IDB when possible). */
+  async function dedupeSavedRows(rows: SavedRow[]): Promise<SavedRow[]> {
+    const seen = new Set<string>();
+    const keep: SavedRow[] = [];
+    const drop: string[] = [];
+    for (const row of rows) {
+      const key = formatCompareIds(row.node_ids ?? []);
+      if (!key || seen.has(key)) {
+        drop.push(row.id);
+        continue;
+      }
+      seen.add(key);
+      keep.push(row);
+    }
+    if (drop.length) {
+      if (isAppOffline()) {
+        const user = await getLocalUser();
+        if (user) {
+          for (const id of drop) await deleteOfflineComparison(user.id, id);
+        }
+      } else {
+        await supabase.from('comparisons').delete().in('id', drop);
+      }
+    }
+    return keep;
+  }
+
   async function loadSaved() {
     const user = await getLocalUser();
     if (!user) {
@@ -56,15 +83,15 @@
     }
     if (isAppOffline()) {
       const snap = await loadOfflineComparisons(user.id);
-      saved = (snap?.rows ?? []) as SavedRow[];
+      saved = await dedupeSavedRows((snap?.rows ?? []) as SavedRow[]);
       return;
     }
     const { data } = await supabase
       .from('comparisons')
       .select('id, node_ids, created_at')
       .order('created_at', { ascending: false })
-      .limit(20);
-    saved = (data ?? []) as SavedRow[];
+      .limit(40);
+    saved = await dedupeSavedRows((data ?? []) as SavedRow[]);
   }
 
   function tasksCountLabel(n: number): string {
@@ -182,11 +209,21 @@
     await loadSaved();
   }
 
+  /**
+   * UI → URL only. Loading + persist happen in applyFromUrl via the URL effect.
+   * (Previously loadViews before syncUrl made selectedIds≠URL and the effect
+   * re-entered with a second persist → duplicate «Сохранённые» rows.)
+   */
   async function applyIds(ids: string[]) {
-    // Load first so selectedIds matches before URL replace — effect won't re-enter.
-    await loadViews(ids);
+    const next = formatCompareIds(ids);
+    const urlIds = formatCompareIds(parseCompareIds(page.url.searchParams.get('ids')));
+    if (next === urlIds) {
+      // Same deep-link already open (e.g. reopen): bump saved timestamp only.
+      await loadViews(ids);
+      if (ids.length >= 2) await persistComparison(ids);
+      return;
+    }
     await syncUrl(ids);
-    await persistComparison(ids);
   }
 
   /** Deep-link / task FAB·row: load views, persist if ≥2, open picker if single primary. */
