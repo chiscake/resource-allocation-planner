@@ -133,8 +133,8 @@ Single backlog of work **not** required for current shipped scope. Prefer editin
 
 ### Shipping / CI gaps
 
-- [ ] Move Vercel **Production** from branch `dev` to `main` (per [`COMMIT_WORKFLOW.md`](COMMIT_WORKFLOW.md); today Production tracks `dev`)
-- [ ] Desktop installer artifact in CI (`pnpm tauri:build` is local today)
+- [ ] Move Vercel **Production** from branch `dev` to `main` (per [`COMMIT_WORKFLOW.md`](COMMIT_WORKFLOW.md); today Production tracks `dev` — manual Dashboard step for Kirill)
+- [x] Desktop installer artifact in CI (`.github/workflows/desktop-build.yml` + tag `release.yml`; local `pnpm tauri:build` remains Windows-oriented)
 - [ ] Edge ≡ local golden parity tests (deferred; local Vitest only for now)
 - [ ] Dedicated **DLN** unit tests (AGENTS.md method-test rule)
 - [ ] Extra ports in 5402–5409 for a second Vite profile if needed
