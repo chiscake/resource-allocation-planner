@@ -11,13 +11,17 @@ Load this file when committing, pushing, merging `dev`↔`main`, deploying, or a
 | Branch | Role                                         | Cloud effect (current)                                                                                                                               |
 | ------ | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `dev`  | Day-to-day integration. Default work branch. | **Vercel Production** tracks `dev` (observed: `target: production`, `githubCommitRef: dev`). Domain: `resource-allocation-planner-taupe.vercel.app`. |
-| `main` | Release / promote-only. Not for feature WIP. | Currently **behind** `dev` (scaffold tip). No Production deploys from `main` yet.                                                                    |
+| `main` | Release / promote-only. Not for feature WIP. | Git freeze + desktop release tags. No Production deploys from `main` until Vercel Production branch is switched (manual Dashboard step).             |
 
-**Default for agents:** commit and push on `dev` unless the user explicitly asks for `main` / a release promote.
+**Default for agents:** work on a short-lived feature branch → open a **PR into `dev`**. Do not push WIP straight to `main`. Direct commits on `dev` only when the user explicitly asks.
 
-**Promote to** `main`**:** merge (or PR) `dev` → `main` only after `pnpm preflight:main` passes and cloud side effects for that release are done (migrations + Edge if needed).
+**CI (GitHub Actions):** every PR targeting `dev` or `main`, and every push to `dev`, runs `.github/workflows/ci.yml` — `pnpm install --frozen-lockfile`, Prettier lint (`format:check`), `svelte-check`, unit tests, web `pnpm build`. No desktop installers on that path.
 
-**Future alignment (optional, user-driven):** move Vercel Production branch to `main` and keep `dev` as Preview. Until then, treat a push to `dev` as a Production deploy.
+**Promote to `main`:** merge (or PR) `dev` → `main` only after `pnpm preflight:main` passes and cloud side effects for that release are done (migrations + Edge if needed).
+
+**Desktop release:** after the intended SHA is on `main`, create and push an annotated/lightweight tag `vX.Y.Z` whose version matches `package.json` / `src-tauri/tauri.conf.json` / `src-tauri/Cargo.toml`. Tag push runs `.github/workflows/release.yml` (Windows NSIS+portable, Linux `.deb`+`.AppImage` on `ubuntu-22.04`) and publishes a GitHub Release. Optional dry-run without a Release: Actions → **Desktop build** (`workflow_dispatch`). Agents must **not** create tags or push `main` unless the user asks.
+
+**Vercel Production branch switch (`dev` → `main`):** manual Dashboard step for the project owner (Kirill). Agents do **not** change the Production branch. Until switched, treat a push to `dev` as a Production deploy.
 
 IDs (stable):
 
@@ -108,26 +112,26 @@ Completion criterion for any class: staged set contains no ignored secret paths;
 
 ---
 
-## Sequence — commit / push on `dev`
+## Sequence — feature → PR → `dev`
 
-1. **Confirm branch:** `git branch --show-current` → expect `dev` (or a short-lived feature branch that will merge into `dev`).
-2. **Classify** the diff (matrix above). Update `docs/AGENT_NAV.md` if routes/scripts/Edge/migrations shelves changed.
+1. **Confirm branch:** `git branch --show-current` → short-lived feature branch (or `dev` only if the user asked for a direct `dev` commit).
+2. **Classify** the diff (matrix above). Update `docs/AGENT_NAV.md` if routes/scripts/Edge/migrations shelves / CI entrypoints changed.
 3. **Local gates:** `pnpm preflight` (runs secret-path scan + `format:check` + `check` + `test`). Fix until green (`pnpm format` if style drifts).
 4. **Schema/Edge (if B/C):** prove locally (`pnpm db:reset` / serve). **Cloud push/deploy only when the user asked to ship backend** — not every app commit.
-5. **Commit** (only if the user asked): Conventional Commits, e.g. `feat(ui): …`, `fix(solver): …`, `chore(db): …`.
-6. **Push** `origin dev` (or feature → open PR into `dev`).
-7. **Verify Vercel:** MCP `list_deployments` with `projectId=prj_FEfptnBOPciinOXeJWH2kVa0YMBZ`, `branch=dev`, `teamId=team_ckOvirT02aXnOIlmcftan5Jt` — wait for `READY` (or diagnose `ERROR` via runtime logs). Optional: `subscribe_github_ci` / `subscribe_origin_ci` on that branch if checks exist.
+5. **Commit** (only if the user asked): Conventional Commits, e.g. `feat(ui): …`, `fix(solver): …`, `chore(db): …`, `ci: …`.
+6. **Push** the feature branch and **open a PR into `dev`**. GitHub Actions **CI** must be green on the PR.
+7. **After merge to `dev`:** Verify Vercel — MCP `list_deployments` with `projectId=prj_FEfptnBOPciinOXeJWH2kVa0YMBZ`, `branch=dev`, `teamId=team_ckOvirT02aXnOIlmcftan5Jt` — wait for `READY` (or diagnose `ERROR` via runtime logs). Optional: `subscribe_github_ci` / `subscribe_origin_ci` on that branch.
 8. **If B/C were shipped:** MCP `list_migrations` / `list_edge_functions` + `get_advisors` to confirm cloud matches the commit.
 
-Done when: commit is on remote, Production deploy for that SHA is `READY` (or user accepted a non-deploy commit), and any requested cloud DB/Edge steps are confirmed.
+Done when: PR is merged to `dev`, CI is green, Production deploy for that SHA is `READY` (or user accepted a non-deploy commit), and any requested cloud DB/Edge steps are confirmed.
 
 ---
 
-## Sequence — promote / commit on `main`
+## Sequence — promote `dev` → `main` + desktop tag release
 
 Use when the user asks to release, freeze, or land on `main`.
 
-1. **Start from clean** `dev` **tip** that already passed the `dev` sequence (including cloud B/C if this release needs them).
+1. **Start from clean** `dev` **tip** that already passed the feature → `dev` sequence (including cloud B/C if this release needs them). App version in `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml` (+ `Cargo.lock`) must already match the intended release (e.g. `1.0.0`).
 2. **Run** `pnpm preflight:main` (stricter: preflight + migration filename lint + reminds cloud sync).
 3. **Cloud parity checklist** (must be true or explicitly waived by user):
 
@@ -136,11 +140,20 @@ Use when the user asks to release, freeze, or land on `main`.
 - `get_advisors` has no new critical issues from this release
 - Latest Vercel Production for the release SHA is `READY`
 
-4. **Merge** `dev` → `main` (ff or PR). Prefer PR if review/CI is desired.
-5. **Push** `main`. Do not force-push `main`.
-6. **Post-merge:** if Production still tracks `dev`, note that `main` is the git freeze only. If Production was switched to `main`, confirm deploy via `list_deployments` (`branch=main`, `target=production`).
+4. **Merge** `dev` → `main` (ff or PR). Prefer PR if review/CI is desired. Do not force-push `main`.
+5. **Post-merge (git):** `main` is the release freeze. Optional dry-run: Actions → **Desktop build**.
+6. **Desktop GitHub Release:** on `main`, tag and push (PowerShell):
 
-Done when: `main` points at the intended SHA and the cloud checklist for that release is satisfied or waived.
+```powershell
+git checkout main
+git pull origin main
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+Replace `v1.0.0` with the matching app version. Release workflow fails early if the tag body (without `v`) ≠ app version. Uses `GITHUB_TOKEN` only. 7. **Vercel Production branch (`dev` → `main`):** **manual** Dashboard step for Kirill — Project Settings → Git → Production Branch → `main`. Agents must not flip this. After the switch, confirm deploy via `list_deployments` (`branch=main`, `target=production`). Until then, `main` is git + desktop release only; web Production still follows `dev`.
+
+Done when: `main` points at the intended SHA, the cloud checklist is satisfied or waived, the `v*` Release exists when a desktop ship was requested, and (if asked) Vercel Production tracks `main`.
 
 ---
 
