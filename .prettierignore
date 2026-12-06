@@ -30,3 +30,7 @@ supabase/migrations
 .env
 .env.*
 !.env.example
+
+# Course note — keep verbatim (do not reformat)
+docs/deliverables/ОПР.КП.md
+docs/deliverables/images

@@ -243,11 +243,14 @@ $RECYCLE.BIN/
 .env.*
 !.env.example
 
-# Local scratch tracked on `dev` (fixtures/demos); grill log stays private.
-.tmp/START.md
+# Local scratch (fixtures/demos); keep directory local, track nothing by default.
+.tmp/
 
-# Course deliverables (Word/Excel reports) — keep local only
-docs/deliverables/
+# Course deliverables: ignore Word/Excel/PDF/etc.; track images + ОПР.КП.md only
+docs/deliverables/*
+!docs/deliverables/images/
+!docs/deliverables/images/**
+!docs/deliverables/ОПР.КП.md
 
 # Supabase local CLI clutter / secrets
 supabase/.temp/
@@ -262,4 +265,6 @@ src-tauri/target/
 
 # Rust template ignores Cargo.lock; this is an application — keep it
 !src-tauri/Cargo.lock
+
+# Vercel CLI link metadata (never commit)
 .vercel
