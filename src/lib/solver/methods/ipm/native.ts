@@ -2,12 +2,14 @@
  * Primal-dual interior-point method for max cᵀx s.t. Ax ≤ b, x ≥ 0.
  * Mehrotra predictor-corrector style; duals from y (shadow prices).
  */
-import type { Model } from "$lib/domain";
-import { buildSolveResult } from "../../shared/resultBuild";
+import type { Model } from '$lib/domain';
+import { buildSolveResult } from '../../shared/resultBuild';
 
 const EPS = 1e-9;
 const TOL = 1e-8;
 const MAX_ITER = 80;
+/** Diagonal regularization for normal equations (rank-deficient / alternate optima). */
+const CHOL_REG = [0, 1e-12, 1e-10, 1e-8, 1e-6, 1e-4];
 
 function zeros(n: number): number[] {
   return new Array(n).fill(0);
@@ -19,13 +21,13 @@ function dot(a: number[], b: number[]): number {
   return s;
 }
 
-/** Solve dense symmetric positive-definite system via Cholesky. */
-function cholSolve(H: number[][], rhs: number[]): number[] | null {
+/** Solve dense SPD system via Cholesky. `reg` added to the diagonal. */
+function cholSolve(H: number[][], rhs: number[], reg = 0): number[] | null {
   const n = H.length;
   const L = zeros(n).map(() => zeros(n));
   for (let i = 0; i < n; i++) {
     for (let j = 0; j <= i; j++) {
-      let s = H[i][j];
+      let s = H[i][j] + (i === j ? reg : 0);
       for (let k = 0; k < j; k++) s -= L[i][k] * L[j][k];
       if (i === j) {
         if (s <= EPS) return null;
@@ -48,6 +50,15 @@ function cholSolve(H: number[][], rhs: number[]): number[] | null {
     x[i] = s / L[i][i];
   }
   return x;
+}
+
+/** Retry Cholesky with increasing diagonal regularization (Wright / Gill-style). */
+function cholSolveRegularized(H: number[][], rhs: number[]): number[] | null {
+  for (const reg of CHOL_REG) {
+    const sol = cholSolve(H, rhs, reg);
+    if (sol) return sol;
+  }
+  return null;
 }
 
 export interface IpmSolveOk {
@@ -73,7 +84,7 @@ export type IpmRaw = IpmSolveOk | IpmSolveFail;
 export function solveIpmRaw(model: Model): IpmRaw {
   const m = model.resources.length;
   const n = model.products.length;
-  if (m === 0 || n === 0) return { ok: false, reason: "empty" };
+  if (m === 0 || n === 0) return { ok: false, reason: 'empty' };
 
   const A = model.A;
   const b = model.b.slice();
@@ -81,7 +92,7 @@ export function solveIpmRaw(model: Model): IpmRaw {
 
   // Feasibility: b >= 0 required for nonnegative slack start
   for (let i = 0; i < m; i++) {
-    if (b[i] < -EPS) return { ok: false, reason: "negative_rhs" };
+    if (b[i] < -EPS) return { ok: false, reason: 'negative_rhs' };
   }
 
   // Starting point (Mehrotra-style heuristic)
@@ -183,15 +194,17 @@ export function solveIpmRaw(model: Model): IpmRaw {
       dyAff,
       dzAff,
     );
-    if (!solved) return { ok: false, reason: "newton_fail" };
+    if (!solved) return { ok: false, reason: 'newton_fail' };
 
     // Step length affine
     const alphaPAff = maxStep(x, dxAff, s, dsAff);
     const alphaDAff = maxStep(y, dyAff, z, dzAff);
 
     let muAff = 0;
-    for (let j = 0; j < n; j++) muAff += (x[j] + alphaPAff * dxAff[j]) * (z[j] + alphaDAff * dzAff[j]);
-    for (let i = 0; i < m; i++) muAff += (s[i] + alphaPAff * dsAff[i]) * (y[i] + alphaDAff * dyAff[i]);
+    for (let j = 0; j < n; j++)
+      muAff += (x[j] + alphaPAff * dxAff[j]) * (z[j] + alphaDAff * dzAff[j]);
+    for (let i = 0; i < m; i++)
+      muAff += (s[i] + alphaPAff * dsAff[i]) * (y[i] + alphaDAff * dyAff[i]);
     muAff /= n + m;
     const sigma = Math.pow(muAff / Math.max(mu, EPS), 3);
     const muTarget = sigma * mu;
@@ -206,10 +219,8 @@ export function solveIpmRaw(model: Model): IpmRaw {
     const ds = zeros(m);
     const dy = zeros(m);
     const dz = zeros(n);
-    if (
-      !newtonStep(A, x, s, y, z, rp, rd, rxi, rsi, dx, ds, dy, dz)
-    ) {
-      return { ok: false, reason: "newton_fail" };
+    if (!newtonStep(A, x, s, y, z, rp, rd, rxi, rsi, dx, ds, dy, dz)) {
+      return { ok: false, reason: 'newton_fail' };
     }
 
     const alphaP = 0.995 * maxStep(x, dx, s, ds);
@@ -242,12 +253,7 @@ export function solveIpmRaw(model: Model): IpmRaw {
   return { ok: true, x: xOut, y: yOut, Z, feasible, iterations };
 }
 
-function maxStep(
-  u: number[],
-  du: number[],
-  v: number[],
-  dv: number[],
-): number {
+function maxStep(u: number[], du: number[], v: number[], dv: number[]): number {
   let alpha = 1;
   for (let i = 0; i < u.length; i++) {
     if (du[i] < -EPS) alpha = Math.min(alpha, -u[i] / du[i]);
@@ -362,7 +368,7 @@ function newtonStep(
     H[i][i] += Ds[i];
   }
 
-  const dySol = cholSolve(H, rhsY);
+  const dySol = cholSolveRegularized(H, rhsY);
   if (!dySol) return false;
   for (let i = 0; i < m; i++) dy[i] = dySol[i];
 

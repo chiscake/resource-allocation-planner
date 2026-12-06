@@ -1,0 +1,174 @@
+# Release CD — push tag v* (intended on main). Creates a GitHub Release with installers.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version-gate:
+    name: Tag matches app version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.verify.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Fail if tag ≠ package / tauri / Cargo version
+        id: verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          EXPECTED="${TAG#v}"
+          if [[ "$TAG" != v* ]] || [[ -z "$EXPECTED" ]] || [[ "$EXPECTED" == "$TAG" ]]; then
+            echo "::error::Expected tag like v1.0.0, got: $TAG"
+            exit 1
+          fi
+
+          PKG=$(jq -r .version package.json)
+          TAURI=$(jq -r .version src-tauri/tauri.conf.json)
+          CARGO=$(awk '
+            /^\[package\]/ { in_pkg=1; next }
+            /^\[/ { in_pkg=0 }
+            in_pkg && /^version[[:space:]]*=/ {
+              gsub(/"/, "", $3); print $3; exit
+            }
+          ' src-tauri/Cargo.toml)
+
+          echo "tag=$EXPECTED pkg=$PKG tauri=$TAURI cargo=$CARGO"
+          mismatch=0
+          if [[ "$PKG" != "$EXPECTED" ]]; then
+            echo "::error::package.json version ($PKG) != tag ($EXPECTED)"
+            mismatch=1
+          fi
+          if [[ "$TAURI" != "$EXPECTED" ]]; then
+            echo "::error::tauri.conf.json version ($TAURI) != tag ($EXPECTED)"
+            mismatch=1
+          fi
+          if [[ "$CARGO" != "$EXPECTED" ]]; then
+            echo "::error::Cargo.toml version ($CARGO) != tag ($EXPECTED)"
+            mismatch=1
+          fi
+          if [[ "$mismatch" -ne 0 ]]; then
+            exit 1
+          fi
+          echo "version=$EXPECTED" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: ${{ matrix.name }}
+    needs: version-gate
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows
+            platform: windows-latest
+            bundles: nsis
+          - name: linux
+            platform: ubuntu-22.04
+            bundles: deb,appimage
+    runs-on: ${{ matrix.platform }}
+    timeout-minutes: 90
+    env:
+      CARGO_INCREMENTAL: '0'
+      SCCACHE_GHA_ENABLED: 'true'
+      RUSTC_WRAPPER: sccache
+      PUBLIC_SUPABASE_URL: ${{ vars.PUBLIC_SUPABASE_URL }}
+      PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Linux WebKit / bundler deps
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            xdg-utils
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: pnpm
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup sccache
+        uses: mozilla-actions/sccache-action@v0.0.11
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Tauri build
+        run: pnpm exec tauri build --bundles ${{ matrix.bundles }}
+
+      - name: Collect publish artifacts
+        run: node scripts/publish-tauri-artifacts.mjs
+
+      - name: Upload platform artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.name }}
+          path: publish/*
+          if-no-files-found: error
+
+  github-release:
+    name: Create GitHub Release
+    needs: [version-gate, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: List assets
+        run: find release-assets -type f -print
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Resource Allocation Planner v${{ needs.version-gate.outputs.version }}
+          body: |
+            Desktop installers for **v${{ needs.version-gate.outputs.version }}**.
+
+            - **Windows:** NSIS setup + portable `.exe`
+            - **Linux:** `.deb` + `.AppImage` (built on ubuntu-22.04 for older glibc)
+          files: release-assets/*
+          fail_on_unmatched_files: true
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -14,22 +14,16 @@ import {
   type SolveTrace,
   type WhatIfDefaults,
   type WhatIfRowData,
-} from "$lib/domain";
-import { getRoundPlanPreference, maybeRoundPlan } from "$lib/display";
-import { modelSourceKey } from "$lib/components/model/lp-tableau";
-import { resolveSolveMode } from "$lib/solver/mode";
-import { verifyAgainstLibrary, type VerifyReport } from "$lib/solver/verify";
-import {
-  GA_DEFAULT_SEED,
-  type GaPresetId,
-} from "$lib/solver/methods/ga/presets";
-import {
-  DLN_PRESET_DEFS,
-  type DlnPresetId,
-} from "$lib/solver/methods/dln/presets";
-import { t } from "$lib/i18n";
+} from '$lib/domain';
+import { getRoundPlanPreference, maybeRoundPlan } from '$lib/display';
+import { modelSourceKey } from '$lib/components/model/lp-tableau';
+import { resolveSolveMode } from '$lib/solver/mode';
+import { verifyAgainstLibrary, type VerifyReport } from '$lib/solver/verify';
+import { GA_DEFAULT_SEED, type GaPresetId } from '$lib/solver/methods/ga/presets';
+import { DLN_PRESET_DEFS, type DlnPresetId } from '$lib/solver/methods/dln/presets';
+import { formatRejectedReason, t } from '$lib/i18n';
 
-export type SolveTabId = "plan" | "ipm" | "ga" | "dln";
+export type SolveTabId = 'plan' | 'ipm' | 'ga' | 'dln';
 
 /** Sensitivity table row (Task 13 а/б/в fields). */
 export type WhatIfRow = WhatIfRowData;
@@ -37,23 +31,49 @@ export type WhatIfRow = WhatIfRowData;
 /** Empty/whitespace → null (omit family). Valid number → fraction. */
 export function inputToPct(s: string): number | null {
   const trimmed = s.trim();
-  if (trimmed === "") return null;
+  if (trimmed === '') return null;
   const n = parseFloat(trimmed);
   return Number.isFinite(n) ? n / 100 : null;
 }
 
 export function tabToSolveMethod(tab: string): SolveMethod {
-  if (tab === "ipm") return "ipm";
-  if (tab === "ga") return "ga";
-  if (tab === "dln") return "dln";
-  return "lp";
+  if (tab === 'ipm') return 'ipm';
+  if (tab === 'ga') return 'ga';
+  if (tab === 'dln') return 'dln';
+  return 'lp';
 }
 
 export function solveMethodToTab(method: SolveMethod): SolveTabId {
-  if (method === "ipm") return "ipm";
-  if (method === "ga") return "ga";
-  if (method === "dln") return "dln";
-  return "plan";
+  if (method === 'ipm') return 'ipm';
+  if (method === 'ga') return 'ga';
+  if (method === 'dln') return 'dln';
+  return 'plan';
+}
+
+/**
+ * Rebuild a SolveResponse stub from DB fields (result + solver_meta).
+ * Trace is never persisted — callers may attach an in-memory trace separately.
+ */
+export function responseFromSaved(
+  result: SolveResult | null | undefined,
+  solver_meta: SolveResponse['solver_meta'] | null | undefined,
+): SolveResponse | null {
+  if (!result || !solver_meta) return null;
+  return { status: 'done', result, solver_meta };
+}
+
+/**
+ * Keep the post-solve in-memory trace across hydrate/reload when the saved
+ * meta still refers to the same method (trace itself is not stored in DB).
+ */
+export function preserveTraceForMeta(
+  previous: SolveTrace | null | undefined,
+  solver_meta: SolveResponse['solver_meta'] | null | undefined,
+): SolveTrace | null {
+  if (!previous || !solver_meta) return null;
+  const method = solver_meta.method ?? solver_meta.provenance?.method;
+  if (method == null || previous.method !== method) return null;
+  return previous;
 }
 
 export function whatIfRowsFromMutations(
@@ -73,17 +93,13 @@ export function whatIfRowsFromMutations(
 }
 
 export type SolveTransportOpts = {
-  engine?: import("$lib/domain").SolveEngine;
+  engine?: import('$lib/domain').SolveEngine;
   cloud?: boolean;
-  options?: import("$lib/domain").SolveRunOptions;
+  options?: import('$lib/domain').SolveRunOptions;
 };
 
 export type SolveTransport = {
-  solve: (
-    model: Model,
-    method: SolveMethod,
-    opts?: SolveTransportOpts,
-  ) => Promise<SolveResponse>;
+  solve: (model: Model, method: SolveMethod, opts?: SolveTransportOpts) => Promise<SolveResponse>;
   runMutations: (
     model: Model,
     mutations: Mutation[],
@@ -123,11 +139,11 @@ export function createSolveSession(init?: {
   model?: Model | null;
   result?: SolveResult | null;
 }) {
-  let activeTab = $state(init?.activeTab ?? "plan");
+  let activeTab = $state(init?.activeTab ?? 'plan');
   let includeSensitivity = $state(init?.includeSensitivity ?? false);
   let roundPlan = $state(false);
   let busy = $state(false);
-  let error = $state("");
+  let error = $state('');
   let solveEpoch = $state(0);
   let model = $state<Model | null>(init?.model ?? null);
   let result = $state<SolveResult | null>(init?.result ?? null);
@@ -136,9 +152,11 @@ export function createSolveSession(init?: {
   let lastTrace = $state<SolveTrace | null>(null);
   let verifyReport = $state<VerifyReport | null>(null);
   let lastWasCloud = $state(false);
-  let gaPreset = $state<GaPresetId>("balanced");
+  /** Cloud button was used, but Edge was unreachable → local (usually library) response. */
+  let cloudFellBackToLocal = $state(false);
+  let gaPreset = $state<GaPresetId>('balanced');
   let gaConfig = $state<Partial<GaRunConfig>>({ seed: GA_DEFAULT_SEED });
-  let dlnPreset = $state<DlnPresetId>("precise");
+  let dlnPreset = $state<DlnPresetId>('precise');
   let dlnConfig = $state<Partial<DlnRunConfig>>({
     lambda: DLN_PRESET_DEFS.precise.lambda,
     kappa: DLN_PRESET_DEFS.precise.kappa,
@@ -149,21 +167,16 @@ export function createSolveSession(init?: {
 
   const solveMethod = $derived(tabToSolveMethod(activeTab));
   const methodReady = $derived(
-    activeTab === "plan" ||
-      activeTab === "ipm" ||
-      activeTab === "ga" ||
-      activeTab === "dln",
+    activeTab === 'plan' || activeTab === 'ipm' || activeTab === 'ga' || activeTab === 'dln',
   );
-  const displayResult = $derived(
-    result && model ? maybeRoundPlan(model, result, roundPlan) : null,
-  );
+  const displayResult = $derived(result && model ? maybeRoundPlan(model, result, roundPlan) : null);
   const stepsAvailable = $derived(
     !lastWasCloud &&
       result != null &&
-      (solveMethod === "lp" ||
-        solveMethod === "ga" ||
-        solveMethod === "ipm" ||
-        solveMethod === "dln"),
+      (solveMethod === 'lp' ||
+        solveMethod === 'ga' ||
+        solveMethod === 'ipm' ||
+        solveMethod === 'dln'),
   );
 
   function gaSeed(): number | null {
@@ -171,26 +184,26 @@ export function createSolveSession(init?: {
   }
 
   function buildRunOptions(method: SolveMethod): SolveRunOptions | undefined {
-    if (method === "ga") {
+    if (method === 'ga') {
       // Named presets: send only id + seed so leftover custom fields cannot override.
-      if (gaPreset !== "custom") {
+      if (gaPreset !== 'custom') {
         return { ga: { preset: gaPreset, seed: gaSeed() } };
       }
       return {
         ga: {
-          preset: "custom",
+          preset: 'custom',
           seed: gaSeed(),
           ...gaConfig,
         },
       };
     }
-    if (method === "dln") {
-      if (dlnPreset !== "custom") {
+    if (method === 'dln') {
+      if (dlnPreset !== 'custom') {
         return { dln: { preset: dlnPreset } };
       }
       return {
         dln: {
-          preset: "custom",
+          preset: 'custom',
           ...dlnConfig,
         },
       };
@@ -204,7 +217,7 @@ export function createSolveSession(init?: {
 
   function replaceModel(next: Model, opts?: { clearDerived?: boolean }) {
     const clear = opts?.clearDerived ?? true;
-    const prevKey = model ? modelSourceKey(model) : "";
+    const prevKey = model ? modelSourceKey(model) : '';
     const nextKey = modelSourceKey(next);
     model = next;
     if (clear && nextKey !== prevKey) {
@@ -214,6 +227,7 @@ export function createSolveSession(init?: {
       lastTrace = null;
       verifyReport = null;
       lastWasCloud = false;
+      cloudFellBackToLocal = false;
     }
   }
 
@@ -234,27 +248,35 @@ export function createSolveSession(init?: {
     includeSensitivity?: boolean;
     whatIfItems?: WhatIfRow[];
     lastResponse?: SolveResponse | null;
+    /** In-memory viz frames (not persisted). Used when lastResponse has no trace. */
+    lastTrace?: SolveTrace | null;
     verifyReport?: VerifyReport | null;
     lastWasCloud?: boolean;
   }) {
     model = cloneModel(next.model);
     result = next.result ?? null;
     if (next.activeTab != null) activeTab = next.activeTab;
-    if (next.includeSensitivity != null)
-      includeSensitivity = next.includeSensitivity;
+    if (next.includeSensitivity != null) includeSensitivity = next.includeSensitivity;
     whatIfItems = next.whatIfItems ?? [];
     lastResponse = next.lastResponse ?? null;
-    lastTrace = next.lastResponse?.trace ?? null;
+    // Prefer trace on the response; else explicit lastTrace (post-solve preserve).
+    lastTrace = next.lastResponse?.trace ?? next.lastTrace ?? null;
     verifyReport = next.verifyReport ?? null;
     lastWasCloud = next.lastWasCloud ?? false;
+    cloudFellBackToLocal = false;
   }
 
   function applyVerify(report: VerifyReport) {
     verifyReport = report;
-    if (!report.anyMismatch) return;
-    console.warn("[solver_mismatch] native vs library", report);
-    if (typeof alert === "function") {
-      alert(t("solverMismatchAlert"));
+    if (report.anyMismatch) {
+      console.warn('[solver_mismatch] native vs library', report);
+      if (typeof alert === 'function') {
+        alert(t('solverMismatchAlert'));
+      }
+      return;
+    }
+    if (report.anyAlternate) {
+      console.info('[solver_alternate] native vs library (same Z, different plan)', report);
     }
   }
 
@@ -273,7 +295,8 @@ export function createSolveSession(init?: {
   ): Promise<SolveCycleResult | null> {
     if (!model || busy || !methodReady) return null;
     busy = true;
-    error = "";
+    error = '';
+    cloudFellBackToLocal = false;
     try {
       const snapshot = $state.snapshot(model);
       const method = tabToSolveMethod(activeTab);
@@ -291,6 +314,7 @@ export function createSolveSession(init?: {
       lastResponse = response;
       lastTrace = response.trace ?? null;
       lastWasCloud = cloud;
+      cloudFellBackToLocal = cloud && response.solver_meta?.venue === 'local';
       whatIfItems = [];
       verifyReport = null;
       solveEpoch += 1;
@@ -316,7 +340,7 @@ export function createSolveSession(init?: {
       }
 
       let mutationsResponse: RunMutationsResponse | null = null;
-      if (response.status === "done" && includeSensitivity) {
+      if (response.status === 'done' && includeSensitivity) {
         const mutations = buildDefaultMutations(snapshot);
         if (mutations.length > 0) {
           mutationsResponse = await transport.runMutations(
@@ -325,44 +349,32 @@ export function createSolveSession(init?: {
             method,
             transportOpts,
           );
-          if (mutationsResponse.status === "done") {
+          if (mutationsResponse.status === 'done') {
             whatIfItems = whatIfRowsFromMutations(
               mutationsResponse,
               snapshot,
               response.result ?? null,
             );
           } else {
-            const r = mutationsResponse.solver_meta.rejected_reason;
-            error =
-              mutationsResponse.solver_meta.hint === "dln_unsupported" ||
-              (r && r.startsWith("dln_unsupported"))
-                ? t("dlnUnsupportedHint")
-                : (r ?? mutationsResponse.status);
+            error = formatRejectedReason(mutationsResponse.solver_meta.rejected_reason);
           }
         }
-      } else if (response.status !== "done") {
-        const r = response.solver_meta.rejected_reason;
-        error =
-          response.solver_meta.hint === "dln_unsupported" ||
-          (r && r.startsWith("dln_unsupported"))
-            ? t("dlnUnsupportedHint")
-            : (r ?? response.status);
+      } else if (response.status !== 'done') {
+        error = formatRejectedReason(response.solver_meta.rejected_reason);
       }
 
       let report: VerifyReport | null = null;
       if (
         !cloud &&
-        method === "lp" &&
-        response.status === "done" &&
-        response.solver_meta.engine === "native"
+        method === 'lp' &&
+        response.status === 'done' &&
+        response.solver_meta.engine === 'native'
       ) {
         report = verifyAgainstLibrary(
           snapshot,
           response,
           method,
-          mutationsResponse?.status === "done"
-            ? mutationsResponse.items
-            : undefined,
+          mutationsResponse?.status === 'done' ? mutationsResponse.items : undefined,
         );
         applyVerify(report);
         await opts?.onVerify?.(report);
@@ -459,12 +471,15 @@ export function createSolveSession(init?: {
     set lastWasCloud(v: boolean) {
       lastWasCloud = v;
     },
+    get cloudFellBackToLocal() {
+      return cloudFellBackToLocal;
+    },
     get gaPreset() {
       return gaPreset;
     },
     set gaPreset(v: GaPresetId) {
       gaPreset = v;
-      if (v !== "custom") {
+      if (v !== 'custom') {
         gaConfig = { seed: gaSeed() };
       }
     },
@@ -479,7 +494,7 @@ export function createSolveSession(init?: {
     },
     set dlnPreset(v: DlnPresetId) {
       dlnPreset = v;
-      if (v !== "custom") {
+      if (v !== 'custom') {
         const def = DLN_PRESET_DEFS[v];
         dlnConfig = {
           lambda: def.lambda,

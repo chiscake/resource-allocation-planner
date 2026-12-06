@@ -1,5 +1,5 @@
 ---
-description: Always prefer project AGENTS.md + AGENT_NAV over Labs root defaults for this app.
+description: Prefer project AGENTS.md + AGENT_NAV for this app.
 alwaysApply: true
 ---
 
@@ -7,10 +7,11 @@ alwaysApply: true
 
 Before non-trivial work in this project:
 
-1. Read `resource-allocation-planner/AGENTS.md` (Overrides beat `Labs/AGENTS.md`). **Ignore Labs “skip tests”** — this project runs `pnpm test` after solver changes.
+1. Read `resource-allocation-planner/AGENTS.md`. Run `pnpm test` after solver changes.
 2. **schema_version (hard):** do not bump; no backward-compat / dual readers; breaking → `db reset` (local and/or cloud when asked). Full rule at top of `AGENTS.md` — remove only when the user says so.
-3. For paths/entrypoints, read `docs/AGENT_NAV.md` and update it when the tree changes. Shipped scope: `ROADMAP.md`.
-4. Schema/ownership: `docs/data-model.md` — do not invent parallel models.
-5. UI/visual work: `docs/DESIGN.md` + `.cursor/rules/design-system.mdc` (Cartesia). Prefer `src/lib/components/ui/*`.
-6. UI strings: Russian for the **end user** (not the developer). Tones + examples: `.cursor/rules/ui-copy.mdc`. Agent docs: English.
-7. Commits / cloud ship: `docs/COMMIT_WORKFLOW.md` + `pnpm preflight` after staging (default branch `dev`).
+3. Living agent docs (see `AGENTS.md`): update `docs/AGENT_NAV.md` when the tree/entrypoints change; update `docs/DATA_MODEL.md` in the same change set when schema/RLS/ownership/notification types change; keep `docs/ROADMAP.md` / `docs/OPEN.md` facts current. Shipped scope: `docs/ROADMAP.md`. Open / deferred: `docs/OPEN.md`.
+4. Schema/ownership: `docs/DATA_MODEL.md` — do not invent parallel models.
+5. Do **not** mark OPEN/ROADMAP items done/shipped without developer verification — remind with `verify and close: …` in the PR/report; close in docs only after that, then merge.
+6. UI/visual work: `docs/DESIGN.md` + `.cursor/rules/design-system.mdc` (Cartesia). Prefer `src/lib/components/ui/*`.
+7. UI strings: Russian for the **end user** (not the developer). Tones + examples: `.cursor/rules/ui-copy.mdc`. Agent docs: English.
+8. Commits / cloud ship: `docs/COMMIT_WORKFLOW.md` + `pnpm preflight` after staging (default branch `dev`).
