@@ -105,7 +105,7 @@ Single backlog of work **not** required for current shipped scope. Prefer editin
 
 ### Demo / offline (draft — pending human verify)
 
-- [ ] **Demo mode** — Tauri offline Auth for `demo@example.com` + bundled public templates + offline-Auth banner/retry; seed + DevQuickLogin; ACCESS Demo column filled (see PR). Do not tick until verified.
+- [ ] **Demo mode** — Tauri offline Auth for `demo@example.com` + bundled public templates + AppHeader offline-demo badge/retry; seed + DevQuickLogin; ACCESS Demo column filled (see PR). Do not tick until verified.
 - [ ] **Offline compare / graph** for all signed-in users (IDB views + local saved comparisons; lineage from cached trees). ACCESS footnote 11. Do not tick until verified.
 
 ### Product / UX polish
