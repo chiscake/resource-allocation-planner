@@ -11,11 +11,14 @@
     trace,
     lpOptimum = null,
     gapVsLp = null,
+    /** When false, keep GeometryPanel mounted out of the tree (code retained). */
+    showGeometry = true,
   }: {
     model: Model;
     trace: SolveTrace | null;
     lpOptimum?: SolveResult | null;
     gapVsLp?: number | null;
+    showGeometry?: boolean;
   } = $props();
 
   const gaTrace = $derived(trace?.method === 'ga' ? trace : null);
@@ -65,7 +68,9 @@
       </p>
     </div>
 
-    <GeometryPanel {model} trace={gaTrace} method="ga" lpOptimum={resolvedLp} />
+    {#if showGeometry}
+      <GeometryPanel {model} trace={gaTrace} method="ga" lpOptimum={resolvedLp} />
+    {/if}
 
     <GaFitnessChart {generations} />
 

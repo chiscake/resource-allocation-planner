@@ -6,6 +6,7 @@
   import { isAppOffline, refreshConnectivityProbe } from '$lib/connectivity.svelte';
   import { supabase } from '$lib/db/supabase';
   import { t } from '$lib/i18n';
+  import { isTauri } from '$lib/platform';
   import Badge from '$lib/components/ui/Badge.svelte';
   import AppIcon from '$lib/components/ui/AppIcon.svelte';
   import { chrome, toggleNav, openNotifications } from '$lib/chrome/chrome.svelte';
@@ -174,6 +175,9 @@
       {:else if userRole === 'mod'}
         <Badge variant="info" class="hidden sm:inline-flex">{t('roleBadgeMod')}</Badge>
       {/if}
+    {/if}
+
+    {#if userEmail || isTauri()}
       <a
         href="/app/settings"
         class="inline-flex items-center justify-center rounded-md text-text hover:bg-surface"
@@ -182,6 +186,9 @@
       >
         <Settings size={20} strokeWidth={1.75} aria-hidden="true" />
       </a>
+    {/if}
+
+    {#if userEmail}
       <button
         type="button"
         class="inline-flex items-center justify-center rounded-md text-text hover:bg-surface"

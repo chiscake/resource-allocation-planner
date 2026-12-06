@@ -5,7 +5,7 @@
   import { ArrowLeft } from '@lucide/svelte';
   import ConnectionSettingsForm from '$lib/components/settings/ConnectionSettingsForm.svelte';
   import AppIcon from '$lib/components/ui/AppIcon.svelte';
-  import { completeConnectionIntro, isOnboardingDone, isTauri } from '$lib/platform';
+  import { isOnboardingDone, isTauri } from '$lib/platform';
   import { t } from '$lib/i18n';
 
   onMount(() => {
@@ -29,7 +29,6 @@
   }
 
   function afterLeave() {
-    completeConnectionIntro();
     if (!isOnboardingDone()) {
       void goto('/onboarding', { replaceState: true });
       return;

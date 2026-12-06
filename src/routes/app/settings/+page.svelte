@@ -359,40 +359,6 @@
   {#if !ready}
     <p class="text-sm text-text-muted">…</p>
   {:else}
-    {#if isTauri()}
-      <Card class="space-y-4">
-        <div>
-          <h2 class="text-base font-medium text-text">{t('connectionSettingsTitle')}</h2>
-          <p class="mt-1 text-sm leading-relaxed text-text-muted">
-            {t('connectionSettingsHint')}
-          </p>
-        </div>
-        <ConnectionSettingsForm />
-      </Card>
-
-      <Card class="space-y-4">
-        <div>
-          <h2 class="text-base font-medium text-text">{t('settingsLocalDataTitle')}</h2>
-          <p class="mt-1 text-sm leading-relaxed text-text-muted">
-            {t('settingsLocalDataHint')}
-          </p>
-        </div>
-        <Button variant="danger" disabled={localResetBusy} onclick={() => (localResetOpen = true)}>
-          <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
-          {t('settingsLocalDataReset')}
-        </Button>
-      </Card>
-
-      <ConfirmModal
-        bind:open={localResetOpen}
-        title={t('settingsLocalDataConfirmTitle')}
-        body={t('settingsLocalDataConfirmBody')}
-        confirmLabel={t('settingsLocalDataConfirm')}
-        busy={localResetBusy}
-        onconfirm={confirmLocalReset}
-      />
-    {/if}
-
     {#if !signedIn}
       <InlineAlert tone="muted">{t('settingsSignInRequired')}</InlineAlert>
       <Button href="/login">{t('login')}</Button>
@@ -664,6 +630,40 @@
         confirmLabel={t('settingsSessionsConfirmRevokeOthers')}
         busy={sessionsBusy}
         onconfirm={() => confirmRevokeOthers()}
+      />
+    {/if}
+
+    {#if isTauri()}
+      <Card class="space-y-4">
+        <div>
+          <h2 class="text-base font-medium text-text">{t('connectionSettingsTitle')}</h2>
+          <p class="mt-1 text-sm leading-relaxed text-text-muted">
+            {t('connectionSettingsHint')}
+          </p>
+        </div>
+        <ConnectionSettingsForm />
+      </Card>
+
+      <Card class="space-y-4">
+        <div>
+          <h2 class="text-base font-medium text-text">{t('settingsLocalDataTitle')}</h2>
+          <p class="mt-1 text-sm leading-relaxed text-text-muted">
+            {t('settingsLocalDataHint')}
+          </p>
+        </div>
+        <Button variant="danger" disabled={localResetBusy} onclick={() => (localResetOpen = true)}>
+          <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
+          {t('settingsLocalDataReset')}
+        </Button>
+      </Card>
+
+      <ConfirmModal
+        bind:open={localResetOpen}
+        title={t('settingsLocalDataConfirmTitle')}
+        body={t('settingsLocalDataConfirmBody')}
+        confirmLabel={t('settingsLocalDataConfirm')}
+        busy={localResetBusy}
+        onconfirm={confirmLocalReset}
       />
     {/if}
   {/if}

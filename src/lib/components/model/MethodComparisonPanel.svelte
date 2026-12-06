@@ -42,6 +42,8 @@
   let rows = $state<CompareRow[]>([]);
   let busy = $state(false);
   let detailRow = $state<CompareRow | null>(null);
+  /** Scene overlay UI hidden until multi-method markers ship — see docs/OPEN.md. */
+  const SHOW_COMPARE_SCENE_OVERLAY = false;
   let showOverlay = $state(true);
   let resultsMounted = $state(false);
   let resultsOpen = $state(false);
@@ -227,24 +229,26 @@
         </div>
         <p class="mt-2 text-xs text-text-soft">{t('compareAltOptima')}</p>
 
-        <label class="mt-3 flex items-center gap-2 text-sm">
-          <input type="checkbox" class="accent-brand" bind:checked={showOverlay} />
-          {t('compareOverlay')}
-        </label>
+        {#if SHOW_COMPARE_SCENE_OVERLAY}
+          <label class="mt-3 flex items-center gap-2 text-sm">
+            <input type="checkbox" class="accent-brand" bind:checked={showOverlay} />
+            {t('compareOverlay')}
+          </label>
 
-        {#if showOverlay && overlayTrace}
-          <div class="mt-3">
-            <GeometryPanel {model} trace={overlayTrace} method="lp" compact />
-          </div>
-          <!-- Overlay markers via compare points — GeometryPanel shows LP trajectory;
+          {#if showOverlay && overlayTrace}
+            <div class="mt-3">
+              <GeometryPanel {model} trace={overlayTrace} method="lp" compact />
+            </div>
+            <!-- Overlay markers via compare points — GeometryPanel shows LP trajectory;
 			     individual method results listed in table. -->
-          <ul class="mt-2 flex flex-wrap gap-2 text-xs">
-            {#each rows.filter((r) => r.ok && r.result) as r (r.config.id)}
-              <li class="rounded-full border border-border px-2 py-0.5 font-mono">
-                {r.config.label}: Z={formatPlanNumber(r.result!.Z)}
-              </li>
-            {/each}
-          </ul>
+            <ul class="mt-2 flex flex-wrap gap-2 text-xs">
+              {#each rows.filter((r) => r.ok && r.result) as r (r.config.id)}
+                <li class="rounded-full border border-border px-2 py-0.5 font-mono">
+                  {r.config.label}: Z={formatPlanNumber(r.result!.Z)}
+                </li>
+              {/each}
+            </ul>
+          {/if}
         {/if}
 
         {#if detailRow?.trace}
@@ -258,6 +262,7 @@
                 trace={detailRow.trace}
                 lpOptimum={rows.find((r) => r.config.id === 'lp:native')?.result ?? null}
                 gapVsLp={detailRow.response?.solver_meta.gap_vs_lp ?? null}
+                showGeometry={SHOW_COMPARE_SCENE_OVERLAY}
               />
             {:else}
               <p class="text-sm text-text-muted">{t('solveDetailsEmpty')}</p>

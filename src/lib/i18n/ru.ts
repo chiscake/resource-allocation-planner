@@ -195,6 +195,7 @@ const ru = {
   create: 'Создать',
   redirecting: 'Переход…',
   navAfterLogin: 'После входа',
+  navRepo: 'Репозиторий',
   openGuest: 'Открыть локальную задачу',
   showMore: 'Показать больше',
   showLess: 'Свернуть',

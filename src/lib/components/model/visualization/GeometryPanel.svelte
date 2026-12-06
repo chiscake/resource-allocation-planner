@@ -103,16 +103,40 @@
     }
   });
 
-  // Keep 4D section near the middle of the axis so the cloud is not empty.
-  let lastSectionKey = $state('');
+  /** W (section-axis coord) of the current timeline step — drives the section slider. */
+  const currentSectionW = $derived.by((): number | null => {
+    if (mode !== 'section3d' || dim < 4) return null;
+    if (method === 'lp' && trace?.method === 'lp') {
+      const frames = trace.frames;
+      if (!frames.length) return null;
+      const idx = Math.min(Math.max(0, stepIndex), frames.length - 1);
+      const w = frames[idx]?.x?.[sectionAxis];
+      return typeof w === 'number' && Number.isFinite(w) ? w : null;
+    }
+    if (method === 'ga' && trace?.method === 'ga') {
+      const gens = trace.generations;
+      if (!gens.length) return null;
+      const idx = Math.min(Math.max(0, stepIndex), gens.length - 1);
+      const gen = gens[idx]!;
+      const genes = gen.population[gen.bestIndex]?.genes ?? gen.bestEver.genes;
+      const w = genes[sectionAxis];
+      return typeof w === 'number' && Number.isFinite(w) ? w : null;
+    }
+    if (method === 'ipm' && trace?.method === 'ipm') {
+      const frames = trace.frames;
+      if (!frames.length) return null;
+      const idx = Math.min(Math.max(0, stepIndex), frames.length - 1);
+      const w = frames[idx]?.x?.[sectionAxis];
+      return typeof w === 'number' && Number.isFinite(w) ? w : null;
+    }
+    return null;
+  });
+
+  // Keep the section plane on the current point's W so the route sits on the slice.
   $effect(() => {
     if (mode !== 'section3d') return;
-    const key = `${sectionAxis}:${scene.bounds.min[sectionAxis]}:${scene.bounds.max[sectionAxis]}`;
-    if (key === lastSectionKey) return;
-    lastSectionKey = key;
-    const mn = scene.bounds.min[sectionAxis] ?? 0;
-    const mx = scene.bounds.max[sectionAxis] ?? 1;
-    sectionValue = (mn + mx) / 2;
+    if (currentSectionW == null) return;
+    sectionValue = currentSectionW;
   });
 
   const modeOptions = $derived.by(() => {
@@ -227,7 +251,10 @@
           />
         </label>
         <label class="text-xs text-text-muted">
-          <span class="mb-1 block">{t('vizSectionValue')}</span>
+          <span class="mb-1 flex items-center justify-between gap-2">
+            <span>{t('vizSectionValue')}</span>
+            <span class="font-mono tabular-nums text-text">{sectionValue.toFixed(2)}</span>
+          </span>
           <input
             type="range"
             class="mt-2 w-full accent-brand"

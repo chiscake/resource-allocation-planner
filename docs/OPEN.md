@@ -40,6 +40,14 @@
 - Duals come from LP
 - AGENTS.md requires unit tests for solver methods — dedicated DLN coverage remains a gap (see Deferred backlog)
 
+### Method-compare scene overlay
+
+**Present:** table + metrics in `MethodComparisonPanel` on `/app/task/[id]` («Сравнение методов»). Overlay code kept: `SHOW_COMPARE_SCENE_OVERLAY` + `GeometryPanel` (`method="lp"`, `lp:native` trace) + Z chips. GA «Подробнее» still shows `GaStepsPanel` (fitness chart + population table); its `GeometryPanel` is gated via `showGeometry={SHOW_COMPARE_SCENE_OVERLAY}`.
+
+**Hidden:** scene UI gated off (`SHOW_COMPARE_SCENE_OVERLAY = false` in `MethodComparisonPanel.svelte`). Checkbox «Решения на сцене», LP overlay canvas, and GA geometry scene in compare details are not shown. Main result-panel GA geometry (`SolveResultPanel`) is unchanged.
+
+**Why / gap:** overlay currently draws only the LP-native trajectory, not multi-method solution markers on one scene. Re-enable the flag when that productization lands (or replace with a true multi-method overlay).
+
 ---
 
 ## Bugs to fix in-product

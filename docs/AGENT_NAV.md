@@ -124,31 +124,31 @@ Local (`supabase/config.toml`): `enable_signup = true`, `enable_confirmations = 
 
 ## Routes
 
-| Path                    | Role                                                                                                                             |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                     | Marketing (web) / guest Task 13 → login; Tauri → `/connection` (first run) → onboarding or `/app`                                |
-| `/connection`           | Tauri-only runtime Supabase URL + publishable key (`appsettings.json` in app config); Skip → onboarding                          |
-| `/login`                | Login / register / MFA challenge; guest upload on session; Tauri link to `/connection`                                           |
-| `/app/settings`         | Account settings; TOTP 2FA; device sessions; Tauri: connection form + local-data reset (also when signed out)                    |
-| `/onboarding`           | Tauri first-run wizard; link to `/connection`                                                                                    |
-| `/app`                  | Home: new-task CTA, recent (≤6), recent templates mix                                                                            |
-| `/app/create`           | Draft editor + CSV import (sessionStorage); DB insert on first solve                                                             |
-| `/app/tasks`            | All owned roots; search by title; updated_at desc                                                                                |
-| `/app/task/[id]`        | Solve, what-if pager, CSV import, Excel/PDF export, share; org if flag                                                           |
-| `/app/notifications`    | Inbox; poll 60s + focus; layout unread badge                                                                                     |
-| `/app/trash`            | Soft-deleted roots; restore → private; hard delete                                                                               |
-| `/app/org`              | Org ids + feed; redirects to `/app` unless `PUBLIC_SHOW_ORGS` is on                                                              |
-| `/app/compare`          | Side-by-side ≤4 nodes (`?ids=` primary-first); picker modal; Δ vs primary; saved hard-delete; task FAB + sensitivity compare CTA |
-| `/app/graph`            | Task lineage canvas (own roots + sensitivity + fork sources); RO panel; fork provenance                                          |
-| `/app/test/graph`       | Stub lineage canvas (hardcoded nodes/edges; no Supabase)                                                                         |
-| `/app/templates`        | Personal templates; create blank → `/app/templates/[id]?edit=1`                                                                  |
-| `/app/templates/[id]`   | View (+ publish) / edit modes; staff can review pending + approve/reject                                                         |
-| `/app/moderation`       | Pending queue; open template for review                                                                                          |
-| `/app/public-templates` | Catalog; admin/mod: direct publish + remove                                                                                      |
-| `/app/admin`            | Create users; list/block/unblock/delete (Edge `admin-users`); system tpl titles                                                  |
-| `/app/test`             | Scratch hub for control sandboxes (not product UX)                                                                               |
-| `/app/test/viz-3d`      | 3D SceneCanvas sandbox (cube-as-ОДР demos, …)                                                                                    |
-| `/share/[token]`        | Public share (non-revoked link)                                                                                                  |
+| Path                    | Role                                                                                                                              |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                     | Marketing (web) / guest Task 13 → login; Tauri → `/onboarding` (first run) or `/app`                                              |
+| `/connection`           | Tauri-only runtime Supabase URL + publishable key (`appsettings.json` in app config); optional from onboarding / login / settings |
+| `/login`                | Login / register / MFA challenge; guest upload on session; Tauri link to `/connection`                                            |
+| `/app/settings`         | Account settings; TOTP 2FA; device sessions; Tauri: connection form + local-data reset (also when signed out)                     |
+| `/onboarding`           | Tauri first-run wizard; optional link to `/connection`                                                                            |
+| `/app`                  | Home: new-task CTA, recent (≤6), recent templates mix                                                                             |
+| `/app/create`           | Draft editor + CSV import (sessionStorage); DB insert on first solve                                                              |
+| `/app/tasks`            | All owned roots; search by title; updated_at desc                                                                                 |
+| `/app/task/[id]`        | Solve, what-if pager, CSV import, Excel/PDF export, share; org if flag                                                            |
+| `/app/notifications`    | Inbox; poll 60s + focus; layout unread badge                                                                                      |
+| `/app/trash`            | Soft-deleted roots; restore → private; hard delete                                                                                |
+| `/app/org`              | Org ids + feed; redirects to `/app` unless `PUBLIC_SHOW_ORGS` is on                                                               |
+| `/app/compare`          | Side-by-side ≤4 nodes (`?ids=` primary-first); picker modal; Δ vs primary; saved hard-delete; task FAB + sensitivity compare CTA  |
+| `/app/graph`            | Task lineage canvas (own roots + sensitivity + fork sources); RO panel; fork provenance                                           |
+| `/app/test/graph`       | Stub lineage canvas (hardcoded nodes/edges; no Supabase)                                                                          |
+| `/app/templates`        | Personal templates; create blank → `/app/templates/[id]?edit=1`                                                                   |
+| `/app/templates/[id]`   | View (+ publish) / edit modes; staff can review pending + approve/reject                                                          |
+| `/app/moderation`       | Pending queue; open template for review                                                                                           |
+| `/app/public-templates` | Catalog; admin/mod: direct publish + remove                                                                                       |
+| `/app/admin`            | Create users; list/block/unblock/delete (Edge `admin-users`); system tpl titles                                                   |
+| `/app/test`             | Scratch hub for control sandboxes (not product UX)                                                                                |
+| `/app/test/viz-3d`      | 3D SceneCanvas sandbox (cube-as-ОДР demos, …)                                                                                     |
+| `/share/[token]`        | Public share (non-revoked link)                                                                                                   |
 
 ---
 
