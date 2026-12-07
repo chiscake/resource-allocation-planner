@@ -65,7 +65,8 @@ resource-allocation-planner/
 │   ├── functions/               # solve, run_mutations, admin-create-user, admin-users
 │   └── seed.sql                 # noop; users via seed:users
 ├── src-tauri/
-└── docs/                        # ROADMAP, OPEN, AGENT_NAV, DATA_MODEL, DESIGN, COMMIT_WORKFLOW, course/, uml/
+├── LICENSE / README.md          # ISC + RU overview
+└── docs/                        # ROADMAP, OPEN, AGENT_NAV, DATA_MODEL, DESIGN, COMMIT_WORKFLOW, ACCESS, course/, uml/, deliverables/ (ОПР.КП.md + images)
 ```
 
 Local backend one-shot: **`pnpm db:reset`**.
@@ -88,13 +89,12 @@ Abbreviated; do not treat as a build queue.
 
 ## References
 
-| Doc                                                | Role                           |
-| -------------------------------------------------- | ------------------------------ |
-| [`DATA_MODEL.md`](DATA_MODEL.md)                   | Schema canon                   |
-| [`OPEN.md`](OPEN.md)                               | Open bugs / gated / backlog    |
-| [`AGENT_NAV.md`](AGENT_NAV.md)                     | Paths / entrypoints            |
-| [`COMMIT_WORKFLOW.md`](COMMIT_WORKFLOW.md)         | Git / Vercel / Supabase ship   |
-| [`DESIGN.md`](DESIGN.md)                           | Cartesia visual tokens         |
-| [`course/assignment.md`](course/assignment.md)     | Task 13                        |
-| [`course/requirements.md`](course/requirements.md) | Course deliverables            |
-| `Labs/ИБМЗКИ/lab1`                                 | Admin Edge pattern (read-only) |
+| Doc                                                | Role                         |
+| -------------------------------------------------- | ---------------------------- |
+| [`DATA_MODEL.md`](DATA_MODEL.md)                   | Schema canon                 |
+| [`OPEN.md`](OPEN.md)                               | Open bugs / gated / backlog  |
+| [`AGENT_NAV.md`](AGENT_NAV.md)                     | Paths / entrypoints          |
+| [`COMMIT_WORKFLOW.md`](COMMIT_WORKFLOW.md)         | Git / Vercel / Supabase ship |
+| [`DESIGN.md`](DESIGN.md)                           | Cartesia visual tokens       |
+| [`course/assignment.md`](course/assignment.md)     | Task 13                      |
+| [`course/requirements.md`](course/requirements.md) | Course deliverables          |

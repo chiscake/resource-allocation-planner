@@ -5,7 +5,7 @@ const corsHeaders: Record<string, string> = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-/** ~100 years — same pattern as ИБМЗКИ lab1 */
+/** ~100 years */
 const BAN_DURATION = '876000h';
 
 type Action = 'list' | 'set_blocked' | 'delete' | 'set_role';
