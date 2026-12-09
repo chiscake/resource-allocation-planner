@@ -89,7 +89,7 @@ flowchart LR
 
 ## Коммиты и выкладка
 
-Процедура Git → PR в `dev` → Vercel Production (ветка `dev`) → опционально promote/`main` и тег `v*` для Release: **[`docs/COMMIT_WORKFLOW.md`](docs/COMMIT_WORKFLOW.md)**.
+Процедура Git → PR в `dev` → Vercel → опционально promote/`main` и тег `v*` для Release: **[`docs/COMMIT_WORKFLOW.md`](docs/COMMIT_WORKFLOW.md)**.
 
 CI: `.github/workflows/ci.yml` (PR/`dev`). Релиз установщиков: `release.yml` по тегу `v*`.
 
