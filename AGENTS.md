@@ -20,7 +20,7 @@ Human product copy / UI strings: Russian (see [UI copy](#ui-copy-russian)). **Ag
 
 Canonical status / shipped scope: [`docs/ROADMAP.md`](docs/ROADMAP.md). Schema: [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md). Navigation map: [`docs/AGENT_NAV.md`](docs/AGENT_NAV.md). Open bugs, gated surfaces, and deferred backlog: [`docs/OPEN.md`](docs/OPEN.md).
 
-**Commits / push / Vercel / Supabase cloud ship:** follow [`docs/COMMIT_WORKFLOW.md`](docs/COMMIT_WORKFLOW.md). Run `pnpm preflight` **after staging** before committing on `dev`; `pnpm preflight:main` before promote/`main`. Default work branch is `dev`.
+**Commits / push / Vercel / Supabase cloud ship:** follow [`docs/COMMIT_WORKFLOW.md`](docs/COMMIT_WORKFLOW.md). Run `pnpm preflight` **after staging** before committing on `dev`; `pnpm preflight:main` before promote/`main`. Default work branch is `dev`; Vercel Production tracks `main`.
 
 ### Living agent docs
 

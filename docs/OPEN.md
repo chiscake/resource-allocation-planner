@@ -175,6 +175,7 @@ Single backlog of work **not** required for current shipped scope. Prefer editin
 
 ### Shipping / CI gaps
 
+- [x] Move Vercel **Production** from branch `dev` to `main` (developer-verified: Production has tracked `main` ~3 days as of 2026-12-09; see [`COMMIT_WORKFLOW.md`](COMMIT_WORKFLOW.md))
 - [x] Desktop installer artifact in CI (`.github/workflows/desktop-build.yml` + tag `release.yml`; local `pnpm tauri:build` remains Windows-oriented)
 - [ ] Edge ≡ local golden parity tests (deferred; local Vitest only for now)
 - [ ] UI route / component tests; RLS policy tests; Edge function tests (beyond the Edge≡local golden item above)
@@ -187,7 +188,7 @@ Single backlog of work **not** required for current shipped scope. Prefer editin
 - App role / flow `mod` + public catalog moderation
 - Guest login upload: persist what-if generation history → cloud
 - Evolutionary / GA solver as a real method (presets, traces, compare)
-- Vercel hosted web profile
+- Vercel hosted web profile (Production tracks `main`)
 - Offline IDB persists share / soft-lock metadata; legacy cache fail-closes to RO (ACCESS footnote 4)
 - `/app/compare` gates unsigned users via local session → `/login` (ACCESS footnote 8)
 
