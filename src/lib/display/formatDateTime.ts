@@ -18,3 +18,9 @@ export function formatSavedAt(iso: string | null | undefined): string | null {
   const when = formatDateTimeRu(iso);
   return when ? t('savedAt', { when }) : null;
 }
+
+/** «Удалено: …» or null when iso is missing/invalid. */
+export function formatDeletedAt(iso: string | null | undefined): string | null {
+  const when = formatDateTimeRu(iso);
+  return when ? t('deletedAt', { when }) : null;
+}
