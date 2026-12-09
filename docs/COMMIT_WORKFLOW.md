@@ -8,16 +8,16 @@ Load this file when committing, pushing, merging `dev`↔`main`, deploying, or a
 
 ## Branch contract
 
-| Branch | Role                                         | Cloud effect (current)                                                                                                                              |
-| ------ | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dev`  | Day-to-day integration. Default work branch. | Integration branch; Preview deploys via Vercel Git. Domain (Production): `resource-allocation-planner-taupe.vercel.app` (Production tracks `main`). |
-| `main` | Release / promote-only. Not for feature WIP. | Git freeze + desktop release tags. **Vercel Production** tracks `main` (observed: `target: production`, `githubCommitRef: main`).                   |
+| Branch | Role                                         | Cloud effect (current)                                                                                      |
+| ------ | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `dev`  | Day-to-day integration. Default work branch. | Day-to-day Git integration; Vercel builds from Git. Domain: `resource-allocation-planner-taupe.vercel.app`. |
+| `main` | Release / promote-only. Not for feature WIP. | Git freeze + desktop release tags.                                                                          |
 
 **Default for agents:** work on a short-lived feature branch → open a **PR into `dev`**. Do not push WIP straight to `main`. Direct commits on `dev` only when the user explicitly asks.
 
 **CI (GitHub Actions):** every PR targeting `dev` or `main`, and every push to `dev`, runs `.github/workflows/ci.yml` — `pnpm install --frozen-lockfile`, Prettier lint (`format:check`), `svelte-check`, unit tests, web `pnpm build`. No desktop installers on that path.
 
-**Promote to `main`:** merge (or PR) `dev` → `main` only after `pnpm preflight:main` passes and cloud side effects for that release are done (migrations + Edge if needed). A merge to `main` is what drives the Vercel **Production** deploy.
+**Promote to `main`:** merge (or PR) `dev` → `main` only after `pnpm preflight:main` passes and cloud side effects for that release are done (migrations + Edge if needed).
 
 **Desktop release:** after the intended SHA is on `main`, create and push an annotated/lightweight tag `vX.Y.Z` whose version matches `package.json` / `src-tauri/tauri.conf.json` / `src-tauri/Cargo.toml`. Tag push runs `.github/workflows/release.yml` (Windows NSIS+portable, Linux `.deb`+`.AppImage` on `ubuntu-22.04`) and publishes a GitHub Release. Optional dry-run without a Release: Actions → **Desktop build** (`workflow_dispatch`). Agents must **not** create tags or push `main` unless the user asks.
 
@@ -118,10 +118,10 @@ Completion criterion for any class: staged set contains no ignored secret paths;
 4. **Schema/Edge (if B/C):** prove locally (`pnpm db:reset` / serve). **Cloud push/deploy only when the user asked to ship backend** — not every app commit.
 5. **Commit** (only if the user asked): Conventional Commits, e.g. `feat(ui): …`, `fix(solver): …`, `chore(db): …`, `ci: …`.
 6. **Push** the feature branch and **open a PR into `dev`**. GitHub Actions **CI** must be green on the PR.
-7. **After merge to `dev`:** Verify Vercel Preview (if any) — MCP `list_deployments` with `projectId=prj_FEfptnBOPciinOXeJWH2kVa0YMBZ`, `teamId=team_ckOvirT02aXnOIlmcftan5Jt`, filter by the merge SHA — wait for `READY` (or diagnose `ERROR` via runtime logs). Optional: `subscribe_github_ci` / `subscribe_origin_ci` on that branch. **Production** deploys from `main`, not from a `dev` merge alone.
+7. **After merge to `dev`:** Verify Vercel — MCP `list_deployments` with `projectId=prj_FEfptnBOPciinOXeJWH2kVa0YMBZ`, `teamId=team_ckOvirT02aXnOIlmcftan5Jt`, filter by the merge SHA — wait for `READY` (or diagnose `ERROR` via runtime logs). Optional: `subscribe_github_ci` / `subscribe_origin_ci` on that branch.
 8. **If B/C were shipped:** MCP `list_migrations` / `list_edge_functions` + `get_advisors` to confirm cloud matches the commit.
 
-Done when: PR is merged to `dev`, CI is green, any expected Preview deploy for that SHA is `READY` (or user accepted a non-deploy commit), and any requested cloud DB/Edge steps are confirmed.
+Done when: PR is merged to `dev`, CI is green, the Vercel deploy for that SHA is `READY` (or user accepted a non-deploy commit), and any requested cloud DB/Edge steps are confirmed.
 
 ---
 
@@ -136,10 +136,10 @@ Use when the user asks to release, freeze, or land on `main`.
 - `supabase migration list` / MCP `list_migrations` ≡ files in `supabase/migrations/`
 - Changed Edge functions deployed
 - `get_advisors` has no new critical issues from this release
-- Latest Vercel **Production** deploy for the release SHA is `READY` (when a web ship was expected)
+- Latest Vercel deploy for the release SHA is `READY` (when a web ship was expected)
 
 4. **Merge** `dev` → `main` (ff or PR). Prefer PR if review/CI is desired. Do not force-push `main`.
-5. **Post-merge (git):** `main` is the release freeze. Confirm Production via `list_deployments` (`branch=main`, `target=production`). Optional dry-run: Actions → **Desktop build**.
+5. **Post-merge (git):** `main` is the release freeze. Optional dry-run: Actions → **Desktop build**.
 6. **Desktop GitHub Release:** on `main`, tag and push (PowerShell):
 
 ```powershell
@@ -151,7 +151,7 @@ git push origin v1.0.0
 
 Replace `v1.0.0` with the matching app version. Release workflow fails early if the tag body (without `v`) ≠ app version. Uses `GITHUB_TOKEN` only.
 
-Done when: `main` points at the intended SHA, the cloud checklist is satisfied or waived, Vercel Production for that SHA is `READY` when a web ship was expected, and the `v*` Release exists when a desktop ship was requested.
+Done when: `main` points at the intended SHA, the cloud checklist is satisfied or waived, and the `v*` Release exists when a desktop ship was requested.
 
 ---
 
@@ -192,7 +192,7 @@ After a push you care about: `subscribe_github_ci` / `subscribe_origin_ci` on th
 
 ## Anti-patterns
 
-- Pushing routine UI WIP straight to `main` (Production) instead of a PR into `dev`.
+- Pushing routine UI WIP straight to `main` instead of a PR into `dev`.
 - Applying cloud migrations via MCP without a matching `supabase/migrations/NNN_*.sql` file.
 - Committing `.env.cloud` / service role keys.
 - Manual `vercel --prod` for the same SHA Git already builds, unless debugging the Git integration.
