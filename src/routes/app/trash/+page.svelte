@@ -6,6 +6,7 @@
   import { writeAudit } from '$lib/db/audit';
   import { restoreSolveNode } from '$lib/db/soft-delete';
   import { t } from '$lib/i18n';
+  import { formatDeletedAt } from '$lib/display/formatDateTime';
   import PageHeader from '$lib/components/ui/PageHeader.svelte';
   import Button from '$lib/components/ui/Button.svelte';
   import Card from '$lib/components/ui/Card.svelte';
@@ -90,10 +91,16 @@
       <EmptyState title={t('trashEmpty')} description={t('trashEmptyHint')} />
     {:else}
       <ul class="space-y-2">
-        {#each mine as r}
+        {#each mine as r (r.id)}
+          {@const deletedLabel = formatDeletedAt(r.deleted_at)}
           <Card padding={false} class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-            <div>
+            <div class="min-w-0">
               <p class="font-medium">{r.title}</p>
+              {#if deletedLabel}
+                <time class="mt-0.5 block text-xs text-text-soft" datetime={r.deleted_at}>
+                  {deletedLabel}
+                </time>
+              {/if}
               {#if showOrgs && r.deleted_by_org_owner}
                 <p class="text-xs text-warning-text">{t('deletedByOrg')}</p>
               {/if}
@@ -122,9 +129,20 @@
         <EmptyState title={t('trashOrgEmpty')} />
       {:else}
         <ul class="space-y-2">
-          {#each orgTrash as r}
-            <Card padding={false} class="flex items-center justify-between px-4 py-3 text-sm">
-              <span>{r.title}</span>
+          {#each orgTrash as r (r.id)}
+            {@const deletedLabel = formatDeletedAt(r.deleted_at)}
+            <Card
+              padding={false}
+              class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
+            >
+              <div class="min-w-0">
+                <p class="font-medium">{r.title}</p>
+                {#if deletedLabel}
+                  <time class="mt-0.5 block text-xs text-text-soft" datetime={r.deleted_at}>
+                    {deletedLabel}
+                  </time>
+                {/if}
+              </div>
               <span class="text-text-muted">{t('trashOrgAlreadyGone')}</span>
             </Card>
           {/each}

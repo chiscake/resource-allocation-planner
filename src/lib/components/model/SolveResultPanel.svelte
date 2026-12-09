@@ -15,6 +15,7 @@
   import { labeledProduct, labeledResource, objectiveUnit, shadowUnit } from '$lib/display/units';
   import { t } from '$lib/i18n';
   import Card from '$lib/components/ui/Card.svelte';
+  import Tooltip from '$lib/components/ui/Tooltip.svelte';
   import { formatPlanNumber } from './format-plan-number';
   import SimplexStepsPanel from './SimplexStepsPanel.svelte';
   import GaStepsPanel from './GaStepsPanel.svelte';
@@ -270,7 +271,9 @@
   {/if}
 
   <div class="mt-6">
-    <p class="mb-2 text-sm font-medium text-text">{t('guestPlan')}</p>
+    <Tooltip content={t('guestPlanHint')} class="mb-2">
+      <span class="text-sm font-medium text-text">{t('guestPlan')}</span>
+    </Tooltip>
 
     {#if roundPlan && !result.feasible}
       <p class="mb-3 text-sm text-warning-text">{t('roundPlanInfeasible')}</p>
@@ -312,7 +315,9 @@
 
   {#if result.critical_resources.length}
     <div class="mt-6">
-      <p class="mb-2 text-sm font-medium text-text">{t('criticalResources')}</p>
+      <Tooltip content={t('criticalResourcesHint')} class="mb-2">
+        <span class="text-sm font-medium text-text">{t('criticalResources')}</span>
+      </Tooltip>
       <ul class="flex flex-col gap-1.5">
         {#each result.critical_resources as name (name)}
           <li class="text-sm text-text">{labeledResource(model, name)}</li>
@@ -321,14 +326,18 @@
     </div>
   {:else}
     <div class="mt-6">
-      <p class="mb-1 text-sm font-medium text-text">{t('criticalResources')}</p>
+      <Tooltip content={t('criticalResourcesHint')} class="mb-1">
+        <span class="text-sm font-medium text-text">{t('criticalResources')}</span>
+      </Tooltip>
       <p class="text-sm text-text-muted">—</p>
     </div>
   {/if}
 
   {#if shadowEntries.length}
     <div class="mt-6">
-      <p class="mb-2 text-sm font-medium text-text">{t('shadowPrices')}</p>
+      <Tooltip content={t('shadowPricesHint')} class="mb-2">
+        <span class="text-sm font-medium text-text">{t('shadowPrices')}</span>
+      </Tooltip>
       <table class="w-full text-sm">
         <tbody>
           {#each shadowEntries as [name, value] (name)}
@@ -362,7 +371,9 @@
 
   {#if slackEntries.length}
     <div class="mt-6">
-      <p class="mb-2 text-sm font-medium text-text">{t('resourceSlack')}</p>
+      <Tooltip content={t('resourceSlackHint')} class="mb-2">
+        <span class="text-sm font-medium text-text">{t('resourceSlack')}</span>
+      </Tooltip>
       <table class="w-full text-sm">
         <tbody>
           {#each slackEntries as [name, value] (name)}
