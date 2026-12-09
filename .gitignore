@@ -268,3 +268,7 @@ src-tauri/target/
 
 # Vercel CLI link metadata (never commit)
 .vercel
+
+# Markdown review tool logs
+tools/md-review/.review-logs/
+tools/md-review/__pycache__/
