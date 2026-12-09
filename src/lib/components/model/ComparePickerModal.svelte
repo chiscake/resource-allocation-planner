@@ -266,10 +266,12 @@
         {/each}
       </ul>
     {/if}
+  </div>
 
+  {#snippet footer()}
     <div class="flex justify-end gap-2 border-t border-border-soft pt-4">
       <Button variant="ghost" onclick={cancel}>{t('comparePickerCancel')}</Button>
       <Button disabled={!draft.length} onclick={confirm}>{t('comparePickerConfirm')}</Button>
     </div>
-  </div>
+  {/snippet}
 </Modal>

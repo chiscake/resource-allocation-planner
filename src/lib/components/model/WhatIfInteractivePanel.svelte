@@ -282,7 +282,7 @@
     </div>
 
     {#if !autoPreview}
-      <div>
+      <div class="flex justify-end">
         <Button variant="secondary" disabled={busy || !target} onclick={() => void doPreview()}>
           {t('whatIfRecalc')}
         </Button>
