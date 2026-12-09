@@ -13,6 +13,7 @@
     dismissible = true,
     onclose,
     children,
+    footer,
   }: {
     open?: boolean;
     title?: string;
@@ -21,6 +22,8 @@
     dismissible?: boolean;
     onclose?: () => void;
     children?: Snippet;
+    /** Pinned below the scroll body (Cancel / Confirm, etc.). */
+    footer?: Snippet;
   } = $props();
 
   const titleId = $props.id();
@@ -78,6 +81,11 @@
       <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {@render children?.()}
       </div>
+      {#if footer}
+        <div class="mt-4 shrink-0">
+          {@render footer()}
+        </div>
+      {/if}
     </div>
   </div>
 {/if}
