@@ -21,7 +21,7 @@ Load this file when committing, pushing, merging `dev`↔`main`, deploying, or a
 
 **Desktop release:** after the intended SHA is on `main`, create and push an annotated/lightweight tag `vX.Y.Z` whose version matches `package.json` / `src-tauri/tauri.conf.json` / `src-tauri/Cargo.toml`. Tag push runs `.github/workflows/release.yml` (Windows NSIS+portable, Linux `.deb`+`.AppImage` on `ubuntu-22.04`) and publishes a GitHub Release. Optional dry-run without a Release: Actions → **Desktop build** (`workflow_dispatch`). Agents must **not** create tags or push `main` unless the user asks.
 
-IDs (stable):
+IDs (canonical project only — forks use their own after `vercel link` / Supabase link; local link lives in gitignored `.vercel/project.json`):
 
 | System           | Value                                                                                                                                 |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -86,7 +86,7 @@ Canon path: **push to Git → Vercel auto-build**. Do not dual-deploy the same S
 | Diff cloud vs local migrations          | `supabase migration list`                                                  |
 | Push migrations to linked project       | `supabase db push`                                                         |
 | Deploy Edge from `supabase/functions/*` | `supabase functions deploy <name>`                                         |
-| Link                                    | `supabase link --project-ref ktdxdqnhjitolfpcztds`                         |
+| Link                                    | `supabase link --project-ref <ref>` — ref from the IDs table above         |
 
 **Migration canon:** author SQL under `supabase/migrations/NNN_name.sql` (see `AGENTS.md`), verify locally with `db reset`, then push. Prefer CLI `db push` over MCP `apply_migration` so filenames stay the source of truth. MCP `apply_migration` is for hotfixes when the user explicitly wants MCP DDL — then still add the matching `NNN_*.sql` file in the same change set.
 
@@ -118,7 +118,7 @@ Completion criterion for any class: staged set contains no ignored secret paths;
 4. **Schema/Edge (if B/C):** prove locally (`pnpm db:reset` / serve). **Cloud push/deploy only when the user asked to ship backend** — not every app commit.
 5. **Commit** (only if the user asked): Conventional Commits, e.g. `feat(ui): …`, `fix(solver): …`, `chore(db): …`, `ci: …`.
 6. **Push** the feature branch and **open a PR into `dev`**. GitHub Actions **CI** must be green on the PR.
-7. **After merge to `dev`:** Verify Vercel — MCP `list_deployments` with `projectId=prj_FEfptnBOPciinOXeJWH2kVa0YMBZ`, `teamId=team_ckOvirT02aXnOIlmcftan5Jt`, filter by the merge SHA — wait for `READY` (or diagnose `ERROR` via runtime logs). Optional: `subscribe_github_ci` / `subscribe_origin_ci` on that branch.
+7. **After merge to `dev`:** Verify Vercel — MCP `list_deployments` with `projectId` / `teamId` from the IDs table above (or `.vercel/project.json` after link), filter by the merge SHA — wait for `READY` (or diagnose `ERROR` via runtime logs). Optional: `subscribe_github_ci` / `subscribe_origin_ci` on that branch.
 8. **If B/C were shipped:** MCP `list_migrations` / `list_edge_functions` + `get_advisors` to confirm cloud matches the commit.
 
 Done when: PR is merged to `dev`, CI is green, the Vercel deploy for that SHA is `READY` (or user accepted a non-deploy commit), and any requested cloud DB/Edge steps are confirmed.

@@ -96,10 +96,10 @@ resource-allocation-planner/
 **Production (web):** https://resource-allocation-planner-taupe.vercel.app  
 **Vercel build:** `vercel.json` → `pnpm build`, output `build/` (static SPA rewrites).
 
-**Cloud link (once per machine):**
+**Cloud link (once per machine):** project/team values from the IDs table in [`COMMIT_WORKFLOW.md`](COMMIT_WORKFLOW.md) (canonical only; forks use their own after link):
 
-- `supabase link --project-ref ktdxdqnhjitolfpcztds` (RAP)
-- `vercel link --yes --project resource-allocation-planner --scope chiscakes-projects`
+- `supabase link --project-ref <ref from IDs>`
+- `vercel link --yes --project <name from IDs> --scope <team slug from IDs>`
 - Ignore: `.vercel/`, `supabase/.temp/`, `.env.local` / `.env.cloud` (never commit)
 - Client env canon: `PUBLIC_SUPABASE_URL` + `PUBLIC_SUPABASE_PUBLISHABLE_KEY` (Vercel env name: publishable key, not anon)
 - Vite env file: `vite.env-file` (path, default `.env.local`) or `RAP_ENV_FILE=… pnpm dev`
