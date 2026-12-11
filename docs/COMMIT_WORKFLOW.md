@@ -8,10 +8,10 @@ Load this file when committing, pushing, merging `dev`↔`main`, deploying, or a
 
 ## Branch contract
 
-| Branch | Role                                         | Cloud effect (current)                                                                                                                               |
-| ------ | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dev`  | Day-to-day integration. Default work branch. | **Vercel Production** tracks `dev` (observed: `target: production`, `githubCommitRef: dev`). Domain: `resource-allocation-planner-taupe.vercel.app`. |
-| `main` | Release / promote-only. Not for feature WIP. | Git freeze + desktop release tags. No Production deploys from `main` until Vercel Production branch is switched (manual Dashboard step).             |
+| Branch | Role                                         | Cloud effect (current)                                                                                      |
+| ------ | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `dev`  | Day-to-day integration. Default work branch. | Day-to-day Git integration; Vercel builds from Git. Domain: `resource-allocation-planner-taupe.vercel.app`. |
+| `main` | Release / promote-only. Not for feature WIP. | Git freeze + desktop release tags.                                                                          |
 
 **Default for agents:** work on a short-lived feature branch → open a **PR into `dev`**. Do not push WIP straight to `main`. Direct commits on `dev` only when the user explicitly asks.
 
@@ -21,9 +21,7 @@ Load this file when committing, pushing, merging `dev`↔`main`, deploying, or a
 
 **Desktop release:** after the intended SHA is on `main`, create and push an annotated/lightweight tag `vX.Y.Z` whose version matches `package.json` / `src-tauri/tauri.conf.json` / `src-tauri/Cargo.toml`. Tag push runs `.github/workflows/release.yml` (Windows NSIS+portable, Linux `.deb`+`.AppImage` on `ubuntu-22.04`) and publishes a GitHub Release. Optional dry-run without a Release: Actions → **Desktop build** (`workflow_dispatch`). Agents must **not** create tags or push `main` unless the user asks.
 
-**Vercel Production branch switch (`dev` → `main`):** manual Dashboard step for the project owner (Kirill). Agents do **not** change the Production branch. Until switched, treat a push to `dev` as a Production deploy.
-
-IDs (stable):
+IDs (canonical project only — forks use their own after `vercel link` / Supabase link; local link lives in gitignored `.vercel/project.json`):
 
 | System           | Value                                                                                                                                 |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -88,7 +86,7 @@ Canon path: **push to Git → Vercel auto-build**. Do not dual-deploy the same S
 | Diff cloud vs local migrations          | `supabase migration list`                                                  |
 | Push migrations to linked project       | `supabase db push`                                                         |
 | Deploy Edge from `supabase/functions/*` | `supabase functions deploy <name>`                                         |
-| Link                                    | `supabase link --project-ref ktdxdqnhjitolfpcztds`                         |
+| Link                                    | `supabase link --project-ref <ref>` — ref from the IDs table above         |
 
 **Migration canon:** author SQL under `supabase/migrations/NNN_name.sql` (see `AGENTS.md`), verify locally with `db reset`, then push. Prefer CLI `db push` over MCP `apply_migration` so filenames stay the source of truth. MCP `apply_migration` is for hotfixes when the user explicitly wants MCP DDL — then still add the matching `NNN_*.sql` file in the same change set.
 
@@ -120,10 +118,10 @@ Completion criterion for any class: staged set contains no ignored secret paths;
 4. **Schema/Edge (if B/C):** prove locally (`pnpm db:reset` / serve). **Cloud push/deploy only when the user asked to ship backend** — not every app commit.
 5. **Commit** (only if the user asked): Conventional Commits, e.g. `feat(ui): …`, `fix(solver): …`, `chore(db): …`, `ci: …`.
 6. **Push** the feature branch and **open a PR into `dev`**. GitHub Actions **CI** must be green on the PR.
-7. **After merge to `dev`:** Verify Vercel — MCP `list_deployments` with `projectId=prj_FEfptnBOPciinOXeJWH2kVa0YMBZ`, `branch=dev`, `teamId=team_ckOvirT02aXnOIlmcftan5Jt` — wait for `READY` (or diagnose `ERROR` via runtime logs). Optional: `subscribe_github_ci` / `subscribe_origin_ci` on that branch.
+7. **After merge to `dev`:** Verify Vercel — MCP `list_deployments` with `projectId` / `teamId` from the IDs table above (or `.vercel/project.json` after link), filter by the merge SHA — wait for `READY` (or diagnose `ERROR` via runtime logs). Optional: `subscribe_github_ci` / `subscribe_origin_ci` on that branch.
 8. **If B/C were shipped:** MCP `list_migrations` / `list_edge_functions` + `get_advisors` to confirm cloud matches the commit.
 
-Done when: PR is merged to `dev`, CI is green, Production deploy for that SHA is `READY` (or user accepted a non-deploy commit), and any requested cloud DB/Edge steps are confirmed.
+Done when: PR is merged to `dev`, CI is green, the Vercel deploy for that SHA is `READY` (or user accepted a non-deploy commit), and any requested cloud DB/Edge steps are confirmed.
 
 ---
 
@@ -138,7 +136,7 @@ Use when the user asks to release, freeze, or land on `main`.
 - `supabase migration list` / MCP `list_migrations` ≡ files in `supabase/migrations/`
 - Changed Edge functions deployed
 - `get_advisors` has no new critical issues from this release
-- Latest Vercel Production for the release SHA is `READY`
+- Latest Vercel deploy for the release SHA is `READY` (when a web ship was expected)
 
 4. **Merge** `dev` → `main` (ff or PR). Prefer PR if review/CI is desired. Do not force-push `main`.
 5. **Post-merge (git):** `main` is the release freeze. Optional dry-run: Actions → **Desktop build**.
@@ -151,9 +149,9 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-Replace `v1.0.0` with the matching app version. Release workflow fails early if the tag body (without `v`) ≠ app version. Uses `GITHUB_TOKEN` only. 7. **Vercel Production branch (`dev` → `main`):** **manual** Dashboard step for Kirill — Project Settings → Git → Production Branch → `main`. Agents must not flip this. After the switch, confirm deploy via `list_deployments` (`branch=main`, `target=production`). Until then, `main` is git + desktop release only; web Production still follows `dev`.
+Replace `v1.0.0` with the matching app version. Release workflow fails early if the tag body (without `v`) ≠ app version. Uses `GITHUB_TOKEN` only.
 
-Done when: `main` points at the intended SHA, the cloud checklist is satisfied or waived, the `v*` Release exists when a desktop ship was requested, and (if asked) Vercel Production tracks `main`.
+Done when: `main` points at the intended SHA, the cloud checklist is satisfied or waived, and the `v*` Release exists when a desktop ship was requested.
 
 ---
 
@@ -194,7 +192,7 @@ After a push you care about: `subscribe_github_ci` / `subscribe_origin_ci` on th
 
 ## Anti-patterns
 
-- Pushing to `main` for routine UI work while Production still tracks `dev`.
+- Pushing routine UI WIP straight to `main` instead of a PR into `dev`.
 - Applying cloud migrations via MCP without a matching `supabase/migrations/NNN_*.sql` file.
 - Committing `.env.cloud` / service role keys.
 - Manual `vercel --prod` for the same SHA Git already builds, unless debugging the Git integration.

@@ -2,6 +2,8 @@
 
 **English.** Open product gaps, in-product bugs, and deferred backlog. Shipped scope stays in [`ROADMAP.md`](ROADMAP.md). Schema: [`DATA_MODEL.md`](DATA_MODEL.md).
 
+Agents may **add** items here. Do **not** mark items done / shipped / closed without developer verification (see `AGENTS.md` → Closing OPEN / ROADMAP items), except where a note already says developer-verified.
+
 ---
 
 ## Hidden / incomplete product
@@ -60,6 +62,30 @@
 
 **Related:** A conflict modal already exists for some dirty-cache vs server-load cases on `/app/task/[id]`; this issue is specifically **save-time** comparison against a fresher cloud revision when the local client never reloaded.
 
+### Profile role self-escalation
+
+**Symptom / risk:** An authenticated user can `UPDATE` their own `profiles` row, including the `role` column (`user` → `mod` / `admin`).
+
+**Where:** `supabase/migrations/020_profiles_admin.sql` — policy `profiles_update_own` allows update when `id = auth.uid()` (or admin) with the same `with check`. It does **not** freeze `role` (no column privilege split, trigger, or `with check` that `role` equals the existing value). `021_profiles_mod_role.sql` only widens the `role` check constraint.
+
+**Desired fix:** Prevent non-admins from changing `role` (e.g. `BEFORE UPDATE` trigger, revoke column update, or tighten `with check`).
+
+### Share-link tokens readable by any signed-in user
+
+**Symptom / risk:** Active share-link **tokens** are selectable via RLS by any `anon` or `authenticated` client, not only the owner / recipient of a specific URL.
+
+**Where:** `supabase/migrations/070_share_notify_rpc.sql` — policy `share_links_public_select` is `for select to anon, authenticated using (revoked_at is null)`. That exposes full rows (including `token`) for every non-revoked link. Public share UX is meant to go through `get_shared_node(p_token)` (security definer); the broad select is wider than that.
+
+**Desired fix:** Narrow select so tokens are not listable (owner-only select + RPC-by-token, or a view that omits `token`).
+
+### Unbounded LP reported as infeasible
+
+**Symptom / risk:** An unbounded LP is shown to the user as «Допустимого плана не существует.» (`rejectInfeasible`), same copy as a truly infeasible model.
+
+**Where:** `solveLpNative` (`src/lib/solver/methods/lp/simplex.ts`) collapses any failed primal (`infeasible` | `unbounded` | `iteration_limit`) into `result.feasible = false`. `lpNativeEngine` then always `engineFail('infeasible')`. UI map in `formatRejectedReason` (`src/lib/i18n/ru.ts`) only special-cases `infeasible` → `rejectInfeasible`; there is no `unbounded` key.
+
+**Desired fix:** Preserve `unbounded` through the engine → `rejected_reason` path and add distinct Russian copy.
+
 ---
 
 ## Deferred backlog
@@ -99,12 +125,22 @@ Single backlog of work **not** required for current shipped scope. Prefer editin
 - [ ] Full write-ACL beyond hide / soft-delete rules already fixed
 - [ ] Org-trash restore UX by `org_owner` (canon restore = task owner → forced `private`)
 
+### Security hardening
+
+- [ ] Tauri CSP: `src-tauri/tauri.conf.json` sets `app.security.csp` to `null` (no Content-Security-Policy for the webview)
+- [ ] Edge `solve` / `run_mutations` (`supabase/functions/solve/index.ts`, `run_mutations/index.ts`): no in-function `auth.getUser()` (unlike `admin-*` / `session-revoke`); CORS `Access-Control-Allow-Origin: *`. Rely on platform JWT gate + anon/authenticated invoke — harden if these must be user-bound or origin-restricted
+- [ ] `scripts/preflight.mjs` secret scan checks **staged path basenames** (`.env*`, `.vercel/`, `supabase/.temp/`) only — not file contents / embedded keys
+- [ ] Password minimum mismatch: client signup enforces 8 (`MIN_PASSWORD_LENGTH` in `src/routes/login/+page.svelte`); local Auth `minimum_password_length = 6` in `supabase/config.toml`
+
 ### Solver / compute
 
 - [ ] SSE / WebSocket streaming for what-if progress (today: `solve` then `run_mutations`)
 - [ ] Heavy async job worker (`accepted` / queue) beyond reject gates
 - [ ] Richer **4D** LP geometry UX beyond the shipped `GeometryPanel` (already: 2D/3D exact views, 3D section of 4D, `project4d` + angle gizmo / Shift-orbit). Open: productize more of the scratch explorer in `.tmp/LP4DVisualizer.jsx` (standalone React polytope lab — denser 4D controls / vertex exploration) into the Svelte panel; not a second viz stack.
 - [ ] Sensitivity **tornado** chart (ranked ΔZ impact across parameters). ΔZ curves (`WhatIfDeltaZChart`) and parametric resource chart (`ResourceParametricChart`) already ship.
+- [ ] **IPM trajectory in `GeometryPanel`** (instructor suggestion at course defense 2026-12-09; not a blocker — for next year's students). **Today:** domain types already allow `SolveTrace` `{ method: 'ipm', frames: IpmTraceFrame[] }` (`iteration`, optional `dualityGap` / `x`); `GeometryPanel` accepts `method: 'ipm'` but has **no IPM scene adapter** (falls through to empty LP scene). `ipmNativeEngine` / `solveIpmRaw` return only the **final** `x`/`y`/`iterations` count — **no per-iteration `x` trace is recorded**. **To add:** push `IpmTraceFrame`s inside the IPM loop, attach `trace` on the engine outcome, and draw a step path (reuse/adapt `lp-adapter` trajectory styling).
+- [ ] Expose **GA tournament** selection in the UI — solver already implements `selectionMethod: 'tournament'` (+ size / probability) in `src/lib/solver/methods/ga/native.ts` and accepts it via `GaRunConfig`; `PlanSolveControls` only exposes preset / pop / gens / stagnation / seed — no selection-method control. Default remains `elitism` (parent pick via roulette).
+- [ ] Enforce on the **server** limits that are client/local-only today: `maxBodyBytes` (512 KiB) and `mutationBudgetMs` (15 s) live in `src/lib/solver/limits.ts` + `runMutationsLocal`; Edge `LIMITS` in `supabase/functions/_shared/solver/types.ts` omit both. Edge `run_mutations` only pre-checks `mutationMaxK`. Edge `runSolve` checks `singleSolveMs` **after** `solve` returns, not before — add a pre-solve / mid-batch budget gate on Edge.
 
 ### schema_version / migrations policy
 
@@ -131,11 +167,17 @@ Single backlog of work **not** required for current shipped scope. Prefer editin
 - [ ] Course report / PDF / presentation authored by agents
 - [ ] Fine-grained Cursor hooks beyond current `.cursor/rules` (optional later)
 
+**Course report vs code drift** (archive for future students; verified 2026-12-09 against current tree):
+
+- Report: GA uses normal mutation and elitist + tournament selection. **Code defaults** (`DEFAULT_GA_HYPERPARAMS`): Gaussian-ish mutation (`mutationSigma`), **uniform crossover**, `selectionMethod: 'elitism'` with parent selection via **roulette** (`selectParent` maps `elitism` → `rouletteSelect`). Tournament is implemented but not the default and has no UI control.
+- Report: IPM gives no dual estimates. **Code:** primal-dual IPM returns `y` / `shadow_prices` via `buildSolveResult` (see `ipm/native.ts` header comment).
+- Report: Excel export has 3 sheets. **Code:** up to **5** worksheets — Сводка, Ресурсы, optional Чувствительность, Интервалы b, Интервалы c (`src/lib/io/export-result.ts` / tests).
+
 ### Shipping / CI gaps
 
-- [ ] Move Vercel **Production** from branch `dev` to `main` (per [`COMMIT_WORKFLOW.md`](COMMIT_WORKFLOW.md); today Production tracks `dev` — manual Dashboard step for Kirill)
 - [x] Desktop installer artifact in CI (`.github/workflows/desktop-build.yml` + tag `release.yml`; local `pnpm tauri:build` remains Windows-oriented)
 - [ ] Edge ≡ local golden parity tests (deferred; local Vitest only for now)
+- [ ] UI route / component tests; RLS policy tests; Edge function tests (beyond the Edge≡local golden item above)
 - [ ] Dedicated **DLN** unit tests (AGENTS.md method-test rule)
 - [ ] Extra ports in 5402–5409 for a second Vite profile if needed
 
@@ -145,7 +187,7 @@ Single backlog of work **not** required for current shipped scope. Prefer editin
 - App role / flow `mod` + public catalog moderation
 - Guest login upload: persist what-if generation history → cloud
 - Evolutionary / GA solver as a real method (presets, traces, compare)
-- Vercel hosted web profile (Production on `dev` today)
+- Vercel hosted web profile
 - Offline IDB persists share / soft-lock metadata; legacy cache fail-closes to RO (ACCESS footnote 4)
 - `/app/compare` gates unsigned users via local session → `/login` (ACCESS footnote 8)
 
